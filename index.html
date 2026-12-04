@@ -402,7 +402,7 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
         <div class="actions"><button id="exportBtn" class="primary">ส่งออก JSON</button><button id="csvBtn" class="outline">ส่งออก CSV (Excel)</button><label class="btn outline" style="cursor:pointer">นำเข้า JSON <input id="importFile" type="file" accept=".json,application/json" style="display:none"></label></div>
         <div id="cloudBox" class="hidden"><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h3>☁️ Cloud (ซิงก์ทุกเครื่อง)</h3><p id="cloudStatus" class="muted"></p><button id="cloudSeed" class="outline" type="button">อัปโหลดข้อมูลปัจจุบันขึ้น Cloud</button><p class="hint">กดครั้งเดียวตอนเริ่มระบบ หรือเมื่ออยากให้ข้อมูลในเครื่องนี้ทับของ Cloud ทั้งหมด</p></div>
         <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
-        <button id="resetBtn" class="danger">คืนค่าข้อมูลตัวอย่างทั้งหมด</button>
+        <button id="resetBtn" class="danger">🔄 รีเซ็ตการกระทำทั้งหมด (ทุกทีมเริ่ม 100 CC)</button>
       </div>
     </div></div>
 
@@ -455,14 +455,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function rawSeed(){
   const T=(team,kind,amount,description,time,extra={})=>({id:'s'+Math.random().toString(36).slice(2,8),team,kind,amount,description,time,...extra});
   const tx=[];
-  const base=[[1,100],[2,100],[3,100],[4,100],[5,100],[6,100],[7,100],[8,100]];
-  base.forEach(([t,a],i)=>tx.push(T(t,'earn',a,'เงินตั้งต้น','2027-01-15T08:'+String(10+i)+':00')));
-  const extra=[[3,50,'ชนะ Hidden Code Hunt','2027-01-15T19:00:00'],[5,50,'ชนะ Hidden Code Hunt (รอบ 2)','2027-01-15T19:30:00'],[1,25,'ภารกิจชุมชน','2027-01-16T10:00:00'],[3,25,'ภารกิจชุมชน','2027-01-16T15:00:00'],[7,25,'ภารกิจชุมชน','2027-01-16T15:20:00'],[2,40,'Presentation Sprint','2027-01-16T16:00:00'],[6,30,'Coastal Climate Quest','2027-01-16T16:30:00'],[8,35,'Drone Mapping Challenge','2027-01-16T17:00:00']];
-  extra.forEach(e=>tx.push(T(e[0],'earn',e[1],e[2],e[3])));
-  tx.push(T(3,'fine',-10,'Climate Watch: ทิ้งขยะผิดประเภท','2027-01-16T17:30:00'));
-  tx.push(T(4,'fine',-10,'Climate Watch: อาหารเหลือ','2027-01-16T18:00:00'));
-  tx.push(T(3,'perk',-25,'ซื้อ Clinic Priority Pass','2027-01-17T09:00:00',{perkId:'p1',used:false}));
-  tx.push(T(3,'exchange',-100,'แลกธนบัตรสำหรับประมูล','2027-01-17T13:00:00',{cbDelta:1000}));
+  const now=Date.now();
+  [1,2,3,4,5,6,7,8].forEach((t,i)=>tx.push(T(t,'earn',100,'เงินตั้งต้น',new Date(now+i*1000).toISOString())));
   return{
     teams:TEAM_DEF.map((d,i)=>({id:i+1,name:d.name})),
     activities:[
@@ -480,7 +474,7 @@ function rawSeed(){
       {id:'p5',ico:'🎯',name:'Second Chance Mission',cost:30,desc:'รับสิทธิ์ทำภารกิจพิเศษเพื่อสะสม CC เพิ่ม'},
       {id:'p6',ico:'🎤',name:'Presentation Coaching Pass',cost:40,desc:'รับคำปรึกษาเรื่องการนำเสนอเพิ่ม 10 นาที'}],
     transactions:tx,
-    auctions:[{id:'au1',name:'แผ่นอะคริลิกใส 30×30 ซม.',desc:'วัสดุสำหรับทำโครงต้นแบบ',minBid:300,sealed:false,status:'open',bids:[],winner:null,price:0}],
+    auctions:[],
     rate:10,passPlain:ADMIN_DEFAULT,audit:[],
     announcement:'ยินดีต้อนรับสู่ CLIMATE CASH · ทุกทีมเริ่มต้นที่ 100 CC · ระวัง Climate Watch ทุกที่ทุกเวลา! · Climate Cash ซื้อผลการตัดสินของกรรมการไม่ได้'};
 }
@@ -976,7 +970,7 @@ $('importFile').onchange=async e=>{
   }catch{notify('ไฟล์ JSON ไม่ตรงกับรูปแบบระบบ')}
   e.target.value='';
 };
-$('resetBtn').onclick=()=>ask('คืนค่าข้อมูลตัวอย่าง','ข้อมูลทั้งหมดในเบราว์เซอร์นี้จะถูกลบและแทนด้วยข้อมูลตัวอย่าง (รวมรหัสผ่านทุกบัญชีกลับเป็นค่าเริ่มต้น) ยืนยันหรือไม่?',()=>{db=normalize(rawSeed());lastLeader=null;$('teamEditor').innerHTML='';save(true);showTab('dashboard');notify('คืนค่าข้อมูลตัวอย่างแล้ว (รหัสผ่านทุกบัญชีกลับเป็นค่าเริ่มต้น)')});
+$('resetBtn').onclick=()=>ask('รีเซ็ตการกระทำทั้งหมด','ลบประวัติธุรกรรม สิทธิ์ที่แลก ห้องประมูล และบันทึกการใช้งานทั้งหมด แล้วให้ทุกทีมเริ่มที่ 100 CC และ 0 CB\n\nรหัสผ่าน ชื่อทีม กิจกรรม รายการสิทธิ์ และอัตราแลกจะ\"คงเดิม\"\n\nถ้าเชื่อมต่อ Cloud อยู่ ทุกเครื่องจะเห็นข้อมูลใหม่ทันที ย้อนกลับไม่ได้ ยืนยันหรือไม่?',()=>{const sd=rawSeed();db.transactions=sd.transactions;db.auctions=[];db.audit=[];lastLeader=null;lastPending=null;log('รีเซ็ตการกระทำทั้งหมด: ทุกทีมเริ่มที่ 100 CC');save(true);showTab('dashboard');notify('รีเซ็ตแล้ว ✅ ทุกทีมเริ่มที่ 100 CC (รหัสผ่านและการตั้งค่าคงเดิม)',5000)});
 
 /* ธีม + ซิงก์ข้ามแท็บ */
 function setTheme(d){document.body.classList.toggle('dark',d);try{localStorage.setItem(THEME,d?'1':'0')}catch{}}
