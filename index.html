@@ -73,6 +73,21 @@ td:last-child,th:last-child{text-align:right}
 .tag.warn{background:#fff1d1;color:#8a5a00}.tag.ok{background:#dcf5e3;color:#0a6a43}
 dialog{border:0;border-radius:20px;padding:0;max-width:560px;width:calc(100% - 26px);box-shadow:0 20px 100px #123b3b66;background:var(--card);color:var(--ink)}
 #dialogMessage{white-space:pre-line}
+.mc{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.mc>summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.mc>summary::-webkit-details-marker{display:none}
+.mc .mb{padding:0 18px 18px;display:grid;gap:14px}
+.mc.lk{opacity:.88}
+.mt{font-weight:800;font-size:17px}
+.msub{font-size:11px;letter-spacing:1.4px;color:var(--muted);font-weight:700}
+.rub{width:100%;border-collapse:collapse;font-size:13px}.rub td,.rub th{border:1px solid var(--line);padding:7px 9px;text-align:left}.rub th{background:var(--soft)}
+.fbtn{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.mrk{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--soft)}.mrk.me{outline:2px solid #2fbf71}
+.scrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.scrow input[type=number]{width:104px}
+.fn{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.upbar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.upbar i{display:block;height:100%;width:0;background:#2fbf71;transition:width .2s}
+button:disabled{opacity:.5;cursor:not-allowed}
 .v.negative,.stat.negative,.sc.negative{color:var(--red)!important}
 dialog::backdrop{background:#102f2b88;backdrop-filter:blur(3px)}
 .dialogbody{padding:24px}
@@ -245,6 +260,7 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
     <button data-tab="wallet" id="navWallet">💳 บัญชี Climate Cash</button>
     <button data-tab="market">🛒 ตลาดอภิสิทธิ์</button>
     <button data-tab="auction">🔨 ห้องประมูล</button>
+    <button data-tab="missions" id="navMissions">🎯 Mission</button>
     <button data-tab="admin" id="navAdmin">⚙️ ระบบหลังบ้าน<span id="navBadge" class="badge hidden">0</span></button>
   </nav>
 </header>
@@ -307,6 +323,12 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
   <div class="stack" id="auctionList"></div>
 </section>
 
+<section id="missions" class="section">
+  <div class="titleline"><h2>🎯 MISSION</h2><span class="pill">ส่งงานเป็นไฟล์</span></div>
+  <p class="muted" id="missionIntro" style="margin-top:0"></p>
+  <div class="stack" id="missionList"></div>
+</section>
+
 <!-- Admin -->
 <section id="admin" class="section">
   <div class="titleline"><h2>⚙️ ระบบหลังบ้าน · Admin Console</h2><span class="pill">LOCAL</span></div>
@@ -317,6 +339,7 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
       <button data-sub="activities">กิจกรรม / เกณฑ์</button>
       <button data-sub="perks">อภิสิทธิ์</button>
       <button data-sub="auctions">ประมูล</button>
+      <button data-sub="missionAdmin">🎯 Mission / ตรวจงาน</button>
       <button data-sub="settings">ตั้งค่า / สำรอง</button>
       <button data-sub="audit">บันทึกตรวจสอบ</button>
       <button id="logout" class="danger">ออกจากระบบ</button>
@@ -386,6 +409,12 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
       <div class="card"><h3>รายการประมูลทั้งหมด</h3><div id="adminAuctions"></div></div>
     </div></div>
 
+    <div id="missionAdmin" class="adminsub hidden">
+      <div class="card"><h3>🎯 Mission · ตรวจงาน · ให้คะแนน</h3>
+        <p class="muted">กรอกคะแนนเต็ม 100 ระบบคำนวณ <b>CC = คะแนน ÷ 100 × CC สูงสุดของ Mission</b> (เศษ 0.5 ขึ้นไปปัดขึ้น) แล้วเพิ่มให้ทีมทันที · จัดอันดับเองแล้วกด "ประกาศผล" ทุกทีมจะได้รับแจ้งเตือน</p></div>
+      <div class="stack" id="missionAdminList" style="margin-top:16px"></div>
+    </div>
+
     <div id="settings" class="adminsub hidden"><div class="two">
       <div class="card"><h3>ตั้งค่าระบบ</h3>
         <form id="settingsForm">
@@ -433,6 +462,32 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
 <script>
 const KEY='cpw_climate_cash_v3',OLDKEYS=['cpw_climate_cash_v2','cpw_climate_cash_v1'],THEME='cpw_theme';
 const ADMIN_DEFAULT='CPWGEO';
+const MISSION_DEF=[
+ {id:1,sub:'MISSION 01',title:'NAP Challenge',start:'2026-12-07',due:'2026-12-11',max:25,noRank:false,
+  desc:'จำลองคณะกรรมการจัดสรรงบประมาณ 100 ล้านบาทเพื่อการปรับตัว เลือกปัญหาและอธิบายต้นทุน ค่าเสียโอกาส และผู้ได้รับประโยชน์',
+  rubric:[['ความเข้าใจ NAP',25],['การวิเคราะห์ปัญหาและความเสี่ยง',25],['ความคุ้มค่าการจัดสรรงบ',30],['การนำเสนอและเหตุผล',20]],
+  evidence:'ตารางงบประมาณ แผนความเสี่ยง และเหตุผลการตัดสินใจ',tool:'Climate Risk Assessment และ Benefit-Cost Ratio'},
+ {id:2,sub:'MISSION 02',title:'Low Carbon & Resilient City',start:'2026-12-21',due:'2026-12-25',max:25,noRank:false,
+  desc:'ออกแบบชุมชนคาร์บอนต่ำภายใต้ทรัพยากรจำกัด แยกมาตรการลดการปล่อยและการปรับตัว พร้อมรับสถานการณ์จำลอง',
+  rubric:[['ลดการปล่อยคาร์บอน',25],['ความสามารถปรับตัว',30],['ความเป็นไปได้',25],['นำเสนอและทำงานร่วมกัน',20]],
+  evidence:'แผนผังชุมชนและตารางมาตรการ',tool:'Climate Solutions Discovery'},
+ {id:3,sub:'MISSION 03',title:'Community Survival Challenge',start:'2026-12-28',due:'2027-01-01',max:25,noRank:false,
+  desc:'จำลองชุมชนประมงที่เผชิญคลื่นลม รายได้ลดลง กัดเซาะชายฝั่ง และสัตว์น้ำเปลี่ยนแปลง แยกสมมติฐานออกจากข้อเท็จจริง',
+  rubric:[['บริบทชุมชน',25],['ผลกระทบ',25],['แนวทางปรับตัว',30],['ความเป็นไปได้และยั่งยืน',20]],
+  evidence:'แผนปรับตัวและคำถามสัมภาษณ์',tool:'Meet the Local Heroes, Fisherfolk for a Day, Voices of the Sea'},
+ {id:4,sub:'MISSION 04',title:'Project Proposal',start:'2027-01-03',due:'2027-01-07',max:25,noRank:true,
+  desc:'ตรวจข้อเสนอโครงการ 8 ข้อของทีมย่อยทั้ง 4 ทีม ให้แต่ละทีมระบุปัญหา กลุ่มเป้าหมาย แนวคิดและหลักฐานที่ยังต้องหา',
+  rubric:[['ความสำคัญปัญหา',25],['กลุ่มเป้าหมาย',20],['แนวคิดและความเป็นไปได้',30],['ผลกระทบคาดการณ์',25]],
+  evidence:'ข้อเสนอโครงการ 8 ข้อ จำนวน 4 ชุด',tool:'Problem & Idea Clinic และ Project Plan'},
+ {id:5,sub:'MISSION 05',title:'Design Thinking Battle',start:'2027-01-09',due:'2027-01-15',max:30,noRank:false,
+  desc:'ใช้โจทย์มลพิษทางทะเล วิเคราะห์ผู้เกี่ยวข้อง ทำความเข้าใจผู้คน และค้นหารากปัญหาด้วย 5 Why โดยไม่ด่วนสรุป',
+  rubric:[['Stakeholders Analysis',25],['Empathy Map',25],['Persona Canvas',25],['5 Why Canvas',25]],
+  evidence:'Canvas ทั้ง 4 ชิ้น พร้อมเหตุผล',tool:'Empathy Mapping และ Problem & Idea Clinic'},
+ {id:6,sub:'MISSION 06',title:'Project Readiness',start:'2027-01-09',due:'2027-01-15',max:30,noRank:true,
+  desc:'นำเครื่องมือทั้ง 4 มาปรับกับโครงการจริง เตรียมแผนสัมภาษณ์ แผนเก็บพิกัด และข้อมูลที่จะใช้ตรวจสอบสมมติฐาน',
+  rubric:[['ความครบถ้วนเครื่องมือ',25],['เชื่อมโยงข้อมูลกับปัญหา',30],['แผนเก็บข้อมูล',25],['ความพร้อมโครงการ',20]],
+  evidence:'Assignment 4 ชุด ส่งไม่เกิน 15 มกราคม 2570',tool:'Green Sandbox Prototype และการเก็บข้อมูลภาคสนาม'}
+];
 const norm=v=>String(v??'').trim().toLowerCase();
 const DEFAULT_PASS=['Mangrove01','Coral02','Monsoon03','Glacier04','Savanna05','Tundra06','Lagoon07','Canopy08'];
 const TEAM_DEF=[
@@ -488,6 +543,9 @@ function normalize(x){
   x.transactions=Array.isArray(x.transactions)?x.transactions:[];
   x.auctions=Array.isArray(x.auctions)?x.auctions:[];
   x.audit=Array.isArray(x.audit)?x.audit:[];
+  x.submissions=Array.isArray(x.submissions)?x.submissions:[];
+  x.notices=Array.isArray(x.notices)?x.notices:[];
+  x.missions=MISSION_DEF.map(d=>{const e=(Array.isArray(x.missions)?x.missions:[]).find(m=>m&&m.id===d.id)||{};return{...d,...e,files:e.files||[],scores:e.scores||{},reviewed:e.reviewed||{},order:e.order||[],published:!!e.published,override:e.override||'auto'}});
   x.rate=Number(x.rate)||10;
   x.webhook=typeof x.webhook==='string'?x.webhook:'';
   x.announcement=x.announcement??s.announcement;
@@ -542,6 +600,7 @@ function showTab(tab){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===tab));
   if(tab==='admin'&&admin)renderAdmin();
+  if(tab==='missions'){if(!admin)markNoticesSeen();renderMissions()}
 }
 
 /* ---------- confetti ---------- */
@@ -564,21 +623,287 @@ let lastPending=null;
 const permState=t=>t.used?'used':t.requested?'requested':'ready';
 const pendingList=()=>db.transactions.filter(t=>t.kind==='perk'&&isEff(t)&&permState(t)==='requested').sort((a,b)=>new Date(a.requestedAt||a.time)-new Date(b.requestedAt||b.time));
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.start();o.stop(a.currentTime+.6);setTimeout(()=>a.close(),900)}catch{}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}}
+let lastSubs=null,lastUnseen=null,seenNotices=null;
+const subsPending=()=>{const o=[];db.missions.forEach(m=>db.teams.forEach(t=>{const x=latestSub(m.id,t.id);if(x&&m.reviewed[t.id]!==x.id)o.push(x)}));return o.sort((a,b)=>new Date(a.time)-new Date(b.time))};
+function loadSeen(){if(seenNotices)return;let raw=null;try{raw=localStorage.getItem('cpw_seen_notices')}catch{}
+  try{seenNotices=new Set(raw?JSON.parse(raw):[])}catch{seenNotices=new Set()}
+  if(!raw){db.notices.forEach(n=>seenNotices.add(n.id));saveSeen()}}
+function saveSeen(){try{localStorage.setItem('cpw_seen_notices',JSON.stringify([...seenNotices]))}catch{}}
+function unseenNotices(){loadSeen();return db.notices.filter(n=>!seenNotices.has(n.id))}
+function markNoticesSeen(){unseenNotices().forEach(n=>seenNotices.add(n.id));saveSeen();updatePending()}
+function noticeText(n,team){const m=getM(n.mission);let t='📢 '+n.text;if(m&&team){const sc=m.scores[team],rk=(m.rankOrder||[]).indexOf(team)+1;t+=' · ทีมคุณ'+(rk?` อันดับ ${rk}`:'')+(sc?` ได้ ${sc.cc} CC`:'')}return t}
 function updatePending(){
-  const p=pendingList(),n=p.length,bar=$('pendingBar'),bd=$('navBadge');
-  if(!admin){bar.classList.add('hidden');bd.classList.add('hidden');lastPending=null;return}
+  const bar=$('pendingBar'),bd=$('navBadge');
+  if(!admin){
+    bd.classList.add('hidden');lastPending=null;lastSubs=null;
+    const un=unseenNotices();
+    if(un.length&&cur){bar.textContent=noticeText(un[un.length-1],cur.id)+' (แตะเพื่อดู)';bar.classList.remove('hidden')}else bar.classList.add('hidden');
+    if(lastUnseen!==null&&un.length>lastUnseen&&cur){beep();burst(80);notify(noticeText(un[un.length-1],cur.id),7000)}
+    lastUnseen=un.length;return;
+  }
+  lastUnseen=null;
+  const p=pendingList(),sp=subsPending(),n=p.length+sp.length;
   bd.textContent=n;bd.classList.toggle('hidden',!n);
-  if(n){const l=p[p.length-1];bar.textContent=`🔔 มี ${n} สิทธิ์รอให้คำปรึกษา · ล่าสุด: ${tm(l.team).emoji} ${tm(l.team).name} ขอใช้ ${l.description.replace(/^ซื้อ /,'')} (แตะเพื่อดู)`;bar.classList.remove('hidden')}else bar.classList.add('hidden');
-  if(lastPending!==null&&n>lastPending){const l=p[p.length-1];beep();notify(`🔔 ${tm(l.team).name} ขอใช้ ${l.description.replace(/^ซื้อ /,'')}`)}
-  lastPending=n;
+  if(n){
+    const parts=[];if(p.length)parts.push(`${p.length} สิทธิ์รอให้คำปรึกษา`);if(sp.length)parts.push(`${sp.length} งานรอตรวจ`);
+    let last='';
+    if(sp.length){const l=sp[sp.length-1],m=getM(l.m);last=` · งานล่าสุด: ${tm(l.team).emoji} ${tm(l.team).name} ส่ง ${m?m.sub:''}`}
+    else{const l=p[p.length-1];last=` · ล่าสุด: ${tm(l.team).emoji} ${tm(l.team).name} ขอใช้ ${l.description.replace(/^ซื้อ /,'')}`}
+    bar.textContent='🔔 '+parts.join(' · ')+last+' (แตะเพื่อดู)';bar.classList.remove('hidden');
+  }else bar.classList.add('hidden');
+  if(lastPending!==null&&p.length>lastPending){const l=p[p.length-1];beep();notify(`🔔 ${tm(l.team).name} ขอใช้ ${l.description.replace(/^ซื้อ /,'')}`)}
+  else if(lastSubs!==null&&sp.length>lastSubs){const l=sp[sp.length-1],m=getM(l.m);beep();notify(`📥 ${tm(l.team).name} ส่งงาน ${m?m.sub:''}`)}
+  lastPending=p.length;lastSubs=sp.length;
 }
-$('pendingBar').onclick=()=>{showTab('admin');document.querySelectorAll('[data-sub]').forEach(x=>x.classList.toggle('active',x.dataset.sub==='perks'));document.querySelectorAll('.adminsub').forEach(x=>x.classList.toggle('hidden',x.id!=='perks'))};
-function sendWebhook(t){
+function goAdminSub(sub){showTab('admin');document.querySelectorAll('[data-sub]').forEach(x=>x.classList.toggle('active',x.dataset.sub===sub));document.querySelectorAll('.adminsub').forEach(x=>x.classList.toggle('hidden',x.id!==sub))}
+$('pendingBar').onclick=()=>{
+  if(!admin){markNoticesSeen();showTab('missions');return}
+  goAdminSub(pendingList().length?'perks':'missionAdmin');
+};
+function webhookMsg(msg){
   const u=(db.webhook||'').trim();if(!u)return;
-  const msg=`🔔 ${tm(t.team).emoji} ${tm(t.team).name} ขอใช้สิทธิ์: ${t.description.replace(/^ซื้อ /,'')} (${new Date(t.requestedAt||t.time).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}) — รอให้คำปรึกษา`;
   const body=JSON.stringify({content:msg,text:msg});
   fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body}).catch(()=>{try{fetch(u,{method:'POST',mode:'no-cors',body})}catch{}});
 }
+function sendWebhook(t){webhookMsg(`🔔 ${tm(t.team).emoji} ${tm(t.team).name} ขอใช้สิทธิ์: ${t.description.replace(/^ซื้อ /,'')} (${new Date(t.requestedAt||t.time).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}) — รอให้คำปรึกษา`)}
+
+/* ================= MISSION ================= */
+const MAX_MB=8,CHUNK=400000;
+const MSN=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const fmtD=d=>{const[y,m,x]=String(d).split('-').map(Number);return`${x} ${MSN[m-1]} ${y+543}`};
+const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.ceil(n/1024))+' KB';
+const mStart=m=>new Date(m.start+'T00:00:00+07:00'),mEnd=m=>new Date(m.due+'T23:59:59+07:00');
+function mState(m){if(m.override==='open')return'open';if(m.override==='closed')return'closed';const n=Date.now();return n<mStart(m)?'locked':n>mEnd(m)?'closed':'open'}
+const fmtLeft=ms=>{const s=Math.max(0,Math.floor(ms/60000)),d=Math.floor(s/1440),h=Math.floor(s%1440/60),mi=s%60;return(d?d+' วัน ':'')+(d||h?h+' ชม. ':'')+mi+' นาที'};
+const ccFor=(score,max)=>Math.floor(score*max/100+.5+1e-9);
+const getM=id=>db.missions.find(m=>m.id===Number(id));
+const latestSub=(mid,team)=>db.submissions.filter(s=>s.m===Number(mid)&&s.team===Number(team)).sort((a,b)=>new Date(b.time)-new Date(a.time))[0];
+const subCount=(mid,team)=>db.submissions.filter(s=>s.m===Number(mid)&&s.team===Number(team)).length;
+const msPick={},msDraft={},msOpen=new Set(),amOpen=new Set(),msStates={};let msBusy=false,msTouched=false,amTouched=false;
+const ACCEPT='.pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip';
+
+/* ----- ไฟล์ (เก็บเป็นชิ้นใน Firestore) ----- */
+const fsOK=()=>!!(cloud&&cloud.ref&&cloud.ready&&cloud.state!=='err'&&window.firebase);
+const mcol=()=>firebase.firestore().collection('climate');
+function readB64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(file)})}
+async function uploadFile(file,onP){
+  if(!fsOK())throw new Error('nocloud');
+  if(file.size>MAX_MB*1048576)throw new Error('toobig');
+  const b64=await readB64(file),n=Math.max(1,Math.ceil(b64.length/CHUNK)),fid='f'+uid();
+  for(let i=0;i<n;i++){await mcol().doc(fid+'_'+i).set({d:b64.slice(i*CHUNK,(i+1)*CHUNK),i});if(onP)onP((i+1)/n)}
+  return{fid,name:file.name,size:file.size,type:file.type||'application/octet-stream',chunks:n};
+}
+async function downloadFile(meta){
+  if(!fsOK())return notify('ต้องเชื่อมต่อ Cloud ก่อน');
+  notify('กำลังโหลดไฟล์…',60000);
+  try{
+    const docs=await Promise.all(Array.from({length:meta.chunks},(_,i)=>mcol().doc(meta.fid+'_'+i).get()));
+    if(docs.some(d=>!d.exists))throw new Error('missing');
+    const bin=atob(docs.map(d=>d.data().d).join('')),u=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:meta.type||'application/octet-stream'}));a.download=meta.name;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    notify('ดาวน์โหลดแล้ว ✅');
+  }catch(e){console.error(e);notify('โหลดไฟล์ไม่สำเร็จ (ไฟล์อาจอัปโหลดไม่ครบ หรือเน็ตมีปัญหา)')}
+}
+async function deleteFileChunks(meta){try{for(let i=0;i<meta.chunks;i++)await mcol().doc(meta.fid+'_'+i).delete()}catch(e){console.error(e)}}
+const uploadErr=e=>e&&e.message==='toobig'?`ไฟล์ใหญ่เกิน ${MAX_MB} MB`:e&&e.message==='nocloud'?'ยังเชื่อมต่อ Cloud ไม่ได้ ลองใหม่อีกครั้ง':'ส่งไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง (ผู้ดูแลต้องอัปเดต Rules ใน Firebase ให้รองรับไฟล์ด้วย)';
+
+/* ----- หน้า Mission ของทีม ----- */
+function missionCard(m,team,adm){
+  const st=mState(m);
+  if(st==='locked'&&!adm)
+    return`<div class="mc lk"><div style="padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="msub">${safe(m.sub)}</div><div class="mt">🔒 ยังไม่ปลดล็อก</div></div><span class="tag">ปลดล็อก ${fmtD(m.start)} เวลา 00:00 น. · อีก ${fmtLeft(mStart(m)-Date.now())}</span></div></div>`;
+  const tag=st==='locked'?`<span class="tag">🔒 ปลดล็อก ${fmtD(m.start)}</span>`:st==='open'?`<span class="tag ok">🟢 เปิดอยู่ · เหลือ ${fmtLeft(mEnd(m)-Date.now())}</span>`:'<span class="tag warn">⏹ ปิดรับงานแล้ว</span>';
+  const open=msTouched?msOpen.has(m.id):st==='open';
+  const rub=`<table class="rub"><tr><th>เกณฑ์</th><th>คะแนนเต็ม</th></tr>${m.rubric.map(r=>`<tr><td>${safe(r[0])}</td><td>${r[1]}</td></tr>`).join('')}<tr><th>รวม</th><th>100</th></tr></table>`;
+  const files=m.files.length?m.files.map(f=>`<div class="fbtn"><span>📎 <span class="fn" style="max-width:210px">${safe(f.name)}</span> <span class="hint">(${fmtSize(f.size)})</span></span><button class="smallbtn primary" data-act="dl-main" data-m="${m.id}" data-f="${safe(f.fid)}">⬇️ ดาวน์โหลด</button></div>`).join(''):'<p class="muted" style="margin:0">ผู้ดูแลยังไม่ได้แนบไฟล์หลักสำหรับ Mission นี้</p>';
+  let sub='';
+  if(!adm){
+    const ls=latestSub(m.id,team),pk=msPick[m.id],cnt=subCount(m.id,team);
+    const mine=ls?`<div class="fbtn"><span>✅ ส่งแล้ว: <b class="fn" style="max-width:180px">${safe(ls.name)}</b> <span class="hint">(${fmtSize(ls.size)}) · ${stamp(ls.time)}${cnt>1?` · ส่ง ${cnt} ครั้ง`:''}</span></span><button class="smallbtn outline" data-act="dl-sub" data-id="${safe(ls.id)}">⬇️ ไฟล์ของฉัน</button></div>`:'<p class="muted" style="margin:0">ทีมคุณยังไม่ได้ส่งงาน</p>';
+    sub=st==='open'?`${mine}<div class="actions" style="align-items:center"><label class="btn outline" for="mf${m.id}">📁 เลือกไฟล์</label><input id="mf${m.id}" type="file" class="hidden" accept="${ACCEPT}" data-act="pick" data-m="${m.id}"><span class="hint">${pk?safe(pk.name)+' ('+fmtSize(pk.size)+')':`ไม่เกิน ${MAX_MB} MB (PDF / รูป / Word / PowerPoint / Excel / ZIP)`}</span><button class="primary" data-act="submit" data-m="${m.id}" ${pk?'':'disabled'}>${ls?'ส่งใหม่ (ทับของเดิม)':'ส่งงาน'}</button></div><div class="upbar hidden" id="upb${m.id}"><i></i></div><div class="hint hidden" id="upt${m.id}"></div><p class="hint" style="margin:0">ส่งใหม่ได้จนถึงสิ้นวันกำหนดส่ง ระบบจะใช้ไฟล์ล่าสุดตรวจ</p>`:`${mine}<p class="muted" style="margin:0">หมดเวลาส่งงานแล้ว</p>`;
+  }
+  let res='';
+  if(m.published){
+    const ro=m.rankOrder||[];
+    if(adm)res=`<div class="card" style="box-shadow:none;background:var(--soft)"><b>📢 ประกาศผลแล้ว</b>${ro.length?`<div class="stack" style="gap:6px;margin-top:8px">${ro.map((id,i)=>`<div class="mrk"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)}</div>`).join('')}</div>`:''}</div>`;
+    else{const sc=m.scores[team],rk=ro.indexOf(team)+1;
+      res=`<div class="card" style="box-shadow:none;background:var(--soft)"><b>📢 ผลประกาศ</b><p style="margin:6px 0">${sc?`คะแนนทีมคุณ <b>${sc.score}/100</b> → ได้ <b>${sc.cc} CC</b>`:'ยังไม่มีคะแนนของทีมคุณ'}${!m.noRank&&rk?` · อันดับ <b>${rk}</b> จาก ${ro.length}`:''}</p>${ro.length?`<div class="stack" style="gap:6px">${ro.map((id,i)=>`<div class="mrk ${id===team?'me':''}"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)}</div>`).join('')}</div>`:''}</div>`}
+  }
+  return`<details class="mc" data-m="${m.id}" ${open?'open':''}><summary><div><div class="msub">${safe(m.sub)}</div><div class="mt">${safe(m.title)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${tag}<span class="tag">สูงสุด ${m.max} CC</span>${m.published?'<span class="tag ok">📢 ประกาศผลแล้ว</span>':''}</div></summary><div class="mb">
+    <div class="muted">📅 ${fmtD(m.start)} – ${fmtD(m.due)} (ส่งภายใน 23:59 น. ของวันกำหนดส่ง)</div>
+    <div><b>โจทย์และวิธีดำเนินการ</b><p style="margin:6px 0">${safe(m.desc)}</p></div>
+    <div>${rub}<p class="hint" style="margin:6px 0 0">CC ที่ได้ = คะแนน ÷ 100 × ${m.max} (ปัดเศษ 0.5 ขึ้นไปปัดขึ้น)</p></div>
+    <div><b>หลักฐานที่ต้องส่ง</b><p style="margin:6px 0">${safe(m.evidence)}</p></div>
+    <div><b>เครื่องมือที่ใช้ในค่าย</b><p style="margin:6px 0">${safe(m.tool)}</p></div>
+    <div><b>📎 ไฟล์หลักสำหรับดาวน์โหลด</b><div class="stack" style="gap:8px;margin-top:6px">${files}</div></div>
+    ${adm?'':`<div><b>📤 ส่งงาน</b><div class="stack" style="gap:10px;margin-top:6px">${sub}</div></div>`}
+    ${res}</div></details>`;
+}
+function renderMissions(){
+  const box=$('missionList');if(!box||!cur||msBusy)return;
+  $('missionIntro').textContent=admin?'มุมมองผู้ดูแล — เห็นทุก Mission (ทีมจะเห็นตามวันปลดล็อก) · ตรวจงานและให้คะแนนที่ ระบบหลังบ้าน → Mission / ตรวจงาน':'Mission จะปลดล็อกตามวันที่กำหนด · ส่งไฟล์งานได้จนถึงสิ้นวันกำหนดส่ง (23:59 น.)';
+  box.innerHTML=db.missions.map(m=>missionCard(m,admin?null:cur.id,admin)).join('');
+}
+$('missionList').addEventListener('toggle',e=>{const d=e.target;if(!d.dataset||!d.dataset.m)return;msTouched=true;if(d.open)msOpen.add(+d.dataset.m);else msOpen.delete(+d.dataset.m)},true);
+$('missionList').addEventListener('change',e=>{
+  const t=e.target;if(!t.dataset||t.dataset.act!=='pick')return;
+  const mid=+t.dataset.m,f=t.files&&t.files[0];
+  if(!f)delete msPick[mid];
+  else if(f.size>MAX_MB*1048576){notify(`ไฟล์ใหญ่เกิน ${MAX_MB} MB`);t.value='';delete msPick[mid]}
+  else msPick[mid]=f;
+  renderMissions();
+});
+$('missionList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;
+  const act=b.dataset.act,mid=+b.dataset.m;
+  if(act==='dl-main'){const m=getM(mid),f=m&&m.files.find(x=>x.fid===b.dataset.f);if(f)downloadFile(f)}
+  else if(act==='dl-sub'){const x=db.submissions.find(y=>y.id===b.dataset.id);if(x&&!admin&&x.team===cur.id)downloadFile(x)}
+  else if(act==='submit')doSubmit(mid);
+});
+async function doSubmit(mid){
+  const m=getM(mid),f=msPick[mid];
+  if(admin||!cur||!m)return;
+  if(!f)return notify('เลือกไฟล์ก่อน');
+  if(mState(m)!=='open')return notify('Mission นี้ปิดรับงานแล้ว');
+  if(!fsOK())return notify('ยังเชื่อมต่อ Cloud ไม่ได้ ลองใหม่อีกครั้ง');
+  const team=cur.id;msBusy=true;
+  const bar=$('upb'+mid),txt=$('upt'+mid);
+  if(bar)bar.classList.remove('hidden');if(txt)txt.classList.remove('hidden');
+  document.querySelectorAll('#missionList button').forEach(x=>x.disabled=true);
+  try{
+    const meta=await uploadFile(f,p=>{if(bar)bar.firstElementChild.style.width=Math.round(p*100)+'%';if(txt)txt.textContent='กำลังส่ง '+Math.round(p*100)+'% — อย่าปิดหน้านี้'});
+    db.submissions.push({id:uid(),m:mid,team,time:new Date().toISOString(),...meta});
+    log(`${tm(team).name} ส่งงาน ${m.sub}: ${meta.name}`);
+    delete msPick[mid];msBusy=false;save();
+    webhookMsg(`📥 ${tm(team).emoji} ${tm(team).name} ส่งงาน ${m.sub} ${m.title}: ${meta.name}`);
+    notify('ส่งงานสำเร็จ ✅ ผู้ดูแลจะตรวจและประกาศผลทีหลัง',5000);burst(50);
+  }catch(e){console.error(e);msBusy=false;renderMissions();notify(uploadErr(e),6000)}
+}
+
+/* ----- หัวข้อผู้ดูแล: ตรวจงาน / ให้คะแนน / จัดอันดับ / ประกาศ ----- */
+function rankDraft(m){
+  const ids=db.teams.map(t=>t.id);
+  if(Array.isArray(m.order)&&m.order.length===ids.length&&ids.every(i=>m.order.includes(i)))return m.order;
+  return ids.slice().sort((a,b)=>((m.scores[b]?m.scores[b].score:-1)-(m.scores[a]?m.scores[a].score:-1))||a-b);
+}
+function adminMissionCard(m){
+  const st=mState(m),subs=db.teams.map(t=>latestSub(m.id,t.id)).filter(Boolean);
+  const pend=subs.filter(x=>m.reviewed[x.team]!==x.id).length;
+  const stTag={locked:'🔒 ล็อก',open:'🟢 เปิด',closed:'⏹ ปิดรับ'}[st];
+  const open=amTouched?amOpen.has(m.id):pend>0;
+  const order=rankDraft(m);
+  const rows=db.teams.map(t=>{
+    const x=latestSub(m.id,t.id),sc=m.scores[t.id],dv=msDraft[m.id+'_'+t.id],val=dv!==undefined?dv:(sc?sc.score:'');
+    const live=val!==''&&!isNaN(+val)&&+val>=0&&+val<=100?ccFor(+val,m.max):null,cnt=subCount(m.id,t.id);
+    return`<div class="scrow"><div style="min-width:120px"><b>${safe(t.emoji)} ${safe(t.name)}</b></div>
+      <div style="flex:1;min-width:170px">${x?`<span class="tag ok">✅ ${stamp(x.time)}</span>${cnt>1?` <span class="tag">${cnt} ครั้ง</span>`:''} <button class="smallbtn outline" data-act="a-dl-sub" data-id="${safe(x.id)}">⬇️ <span class="fn">${safe(x.name)}</span></button> ${m.reviewed[t.id]===x.id?'<span class="tag">เปิดดูแล้ว</span>':'<span class="tag warn">ใหม่</span>'}`:'<span class="tag">ยังไม่ส่ง</span>'}</div>
+      <input type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="คะแนน /100" value="${safe(val)}" data-act="score" data-m="${m.id}" data-t="${t.id}">
+      <span class="hint" id="cc-${m.id}-${t.id}" style="min-width:64px">${live!==null?`= ${live} CC`:''}</span>
+      <button class="smallbtn primary" data-act="a-score" data-m="${m.id}" data-t="${t.id}">${sc?'ปรับคะแนน':'บันทึก + เพิ่ม CC'}</button>
+      ${sc?`<span class="tag ok">ได้แล้ว ${sc.cc} CC</span>`:''}</div>`}).join('');
+  const rank=m.noRank?'<p class="muted" style="margin:0">Mission นี้ไม่จัดอันดับ — กด "ประกาศผล" เพื่อแจ้งคะแนน/CC ให้ทุกทีม</p>':`<div><b>🏅 จัดอันดับ</b><p class="hint" style="margin:4px 0 8px">ค่าเริ่มต้นเรียงตามคะแนนสูงไปต่ำ ปรับลำดับเองด้วย ▲▼ ได้</p><div class="stack" style="gap:6px">${order.map((id,i)=>`<div class="mrk"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)} ${m.scores[id]?`<span class="hint">${m.scores[id].score}/100</span>`:''}<span style="margin-left:auto;display:flex;gap:6px"><button class="smallbtn outline" data-act="a-up" data-m="${m.id}" data-t="${id}" ${i===0?'disabled':''}>▲</button><button class="smallbtn outline" data-act="a-down" data-m="${m.id}" data-t="${id}" ${i===order.length-1?'disabled':''}>▼</button></span></div>`).join('')}</div><div class="actions" style="margin-top:8px"><button class="smallbtn outline" data-act="a-auto" data-m="${m.id}">เรียงตามคะแนนอัตโนมัติ</button></div></div>`;
+  const files=m.files.map(f=>`<div class="fbtn"><span>📎 <span class="fn" style="max-width:200px">${safe(f.name)}</span> <span class="hint">${fmtSize(f.size)}</span></span><span style="display:flex;gap:6px"><button class="smallbtn outline" data-act="a-dl-main" data-m="${m.id}" data-f="${safe(f.fid)}">⬇️</button><button class="smallbtn danger" data-act="a-del-main" data-m="${m.id}" data-f="${safe(f.fid)}">ลบ</button></span></div>`).join('');
+  const pk=msPick['a'+m.id];
+  return`<details class="mc" data-m="${m.id}" ${open?'open':''}><summary><div><div class="msub">${safe(m.sub)}</div><div class="mt">${safe(m.title)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tag">${stTag}</span><span class="tag">ส่งแล้ว ${subs.length}/${db.teams.length}</span>${pend?`<span class="tag warn">รอตรวจ ${pend}</span>`:''}${m.published?'<span class="tag ok">📢 ประกาศแล้ว</span>':''}</div></summary><div class="mb">
+    <div class="formgrid">
+      <div><label>เริ่ม (ค.ศ.)</label><input type="date" id="ms-start-${m.id}" value="${m.start}"><div class="hint">${fmtD(m.start)}</div></div>
+      <div><label>กำหนดส่ง (ค.ศ.)</label><input type="date" id="ms-due-${m.id}" value="${m.due}"><div class="hint">${fmtD(m.due)}</div></div>
+      <div><label>CC สูงสุดของ Mission</label><input type="number" id="ms-max-${m.id}" min="0" step="1" value="${m.max}"></div>
+      <div><label>โหมด</label><select id="ms-ov-${m.id}">${[['auto','ตามวันที่'],['open','เปิดทันที (ทดสอบ/ขยายเวลา)'],['closed','ปิดรับงานทันที']].map(o=>`<option value="${o[0]}" ${m.override===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
+    </div>
+    <div class="actions"><button class="smallbtn primary" data-act="m-save" data-m="${m.id}">บันทึกการตั้งค่า</button></div>
+    <div><b>📎 ไฟล์หลัก (ทุกทีมดาวน์โหลดไปทำ)</b><div class="stack" style="gap:8px;margin:8px 0">${files||'<p class="muted" style="margin:0">ยังไม่ได้แนบไฟล์</p>'}</div>
+      <div class="actions" style="align-items:center"><label class="btn outline" for="amf${m.id}">📁 เลือกไฟล์หลัก</label><input id="amf${m.id}" type="file" class="hidden" data-act="a-pick" data-m="${m.id}"><span class="hint" id="amn${m.id}">${pk?safe(pk.name)+' ('+fmtSize(pk.size)+')':`ไม่เกิน ${MAX_MB} MB`}</span><button class="smallbtn primary" data-act="a-upload" data-m="${m.id}">อัปโหลด</button></div>
+      <div class="upbar hidden" id="aup${m.id}" style="margin-top:8px"><i></i></div></div>
+    <div><b>📥 งานที่ส่ง · ให้คะแนน</b><p class="hint" style="margin:4px 0">กรอกคะแนนเต็ม 100 → ระบบคำนวณ CC (สูงสุด ${m.max}) แล้วเพิ่มให้ทีมทันที · กดซ้ำเพื่อปรับคะแนน (ระบบเพิ่ม/หักส่วนต่างให้)</p>${rows}</div>
+    ${rank}
+    <div class="actions"><button class="primary" data-act="a-publish" data-m="${m.id}">📢 ${m.published?'ประกาศผลใหม่อีกครั้ง':'ประกาศผล'}</button><span class="hint" style="align-self:center">ทุกทีมจะได้รับแจ้งเตือนทันที</span></div>
+  </div></details>`;
+}
+function renderAdminMissions(force){
+  const box=$('missionAdminList');if(!box||!admin||msBusy)return;
+  const ae=document.activeElement;
+  if(!force&&box.contains(ae)&&/INPUT|SELECT/.test(ae.tagName))return;
+  box.innerHTML=db.missions.map(adminMissionCard).join('');
+}
+function awardScore(mid,team,score){
+  const m=getM(mid),cc=ccFor(score,m.max),prev=m.scores[team],delta=cc-(prev?prev.cc:0);
+  m.scores[team]={score,cc,time:new Date().toISOString()};
+  delete msDraft[mid+'_'+team];
+  log(`${m.sub} · ${tm(team).name}: ${score}/100 → ${cc} CC${prev?` (เดิม ${prev.cc} CC)`:''}`);
+  if(delta!==0)addTx({team,kind:delta>0?'earn':'fine',amount:delta,description:prev?`ปรับคะแนน ${m.sub} · ${score}/100`:`${m.sub} ${m.title} · ${score}/100`,mission:mid});
+  else save();
+  notify(`${tm(team).emoji} ${tm(team).name}: ${score}/100 → ${delta>=0?'+':''}${delta} CC (รวมจาก Mission นี้ ${cc} CC)`,4500);
+}
+function publishMission(mid){
+  const m=getM(mid),iso=new Date().toISOString();
+  m.published=true;m.publishedAt=iso;m.rankOrder=m.noRank?[]:rankDraft(m).slice();
+  db.notices.push({id:uid(),time:iso,mission:mid,text:`ประกาศผล ${m.sub} · ${m.title} แล้ว`});
+  log(`ประกาศผล ${m.sub}${m.noRank?'':' พร้อมอันดับ'}`);
+  save();burst(80);notify('ประกาศผลแล้ว 📢 ทุกทีมได้รับแจ้งเตือน',4500);
+}
+$('missionAdminList').addEventListener('toggle',e=>{const d=e.target;if(!d.dataset||!d.dataset.m)return;amTouched=true;if(d.open)amOpen.add(+d.dataset.m);else amOpen.delete(+d.dataset.m)},true);
+$('missionAdminList').addEventListener('input',e=>{
+  const t=e.target;if(!t.dataset||t.dataset.act!=='score')return;
+  const m=getM(t.dataset.m),v=t.value;msDraft[t.dataset.m+'_'+t.dataset.t]=v;
+  const el=$(`cc-${m.id}-${t.dataset.t}`);if(el)el.textContent=v!==''&&!isNaN(+v)&&+v>=0&&+v<=100?`= ${ccFor(+v,m.max)} CC`:'';
+});
+$('missionAdminList').addEventListener('change',e=>{
+  const t=e.target;if(!t.dataset||t.dataset.act!=='a-pick')return;
+  const mid=+t.dataset.m,f=t.files&&t.files[0],hint=$('amn'+mid);
+  if(!f){delete msPick['a'+mid];if(hint)hint.textContent=`ไม่เกิน ${MAX_MB} MB`}
+  else if(f.size>MAX_MB*1048576){notify(`ไฟล์ใหญ่เกิน ${MAX_MB} MB`);t.value='';delete msPick['a'+mid]}
+  else{msPick['a'+mid]=f;if(hint)hint.textContent=f.name+' ('+fmtSize(f.size)+')'}
+});
+$('missionAdminList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||!admin)return;
+  const act=b.dataset.act,mid=+b.dataset.m,m=getM(mid),team=+b.dataset.t;
+  if(act==='m-save'){
+    const st=$('ms-start-'+mid).value,du=$('ms-due-'+mid).value,mx=Number($('ms-max-'+mid).value);
+    if(!st||!du||du<st)return notify('วันที่ไม่ถูกต้อง (กำหนดส่งต้องไม่ก่อนวันเริ่ม)');
+    if(!(mx>=0))return notify('CC สูงสุดไม่ถูกต้อง');
+    m.start=st;m.due=du;m.max=mx;m.override=$('ms-ov-'+mid).value;
+    log(`แก้ตั้งค่า ${m.sub}: ${st} – ${du}, สูงสุด ${mx} CC, โหมด ${m.override}`);save();notify('บันทึกการตั้งค่าแล้ว ✅');
+  }else if(act==='a-upload'){
+    const f=msPick['a'+mid];if(!f)return notify('เลือกไฟล์ก่อน');if(!fsOK())return notify('ยังเชื่อมต่อ Cloud ไม่ได้');
+    msBusy=true;const bar=$('aup'+mid);if(bar)bar.classList.remove('hidden');
+    document.querySelectorAll('#missionAdminList button').forEach(x=>x.disabled=true);
+    try{
+      const meta=await uploadFile(f,p=>{if(bar)bar.firstElementChild.style.width=Math.round(p*100)+'%'});
+      m.files.push(meta);delete msPick['a'+mid];log(`แนบไฟล์หลัก ${m.sub}: ${meta.name}`);msBusy=false;save();notify('อัปโหลดไฟล์หลักแล้ว ✅ ทีมโหลดได้เลย',4500);
+    }catch(err){console.error(err);msBusy=false;renderAdminMissions(true);notify(uploadErr(err),6000)}
+  }else if(act==='a-del-main'){
+    const f=m.files.find(x=>x.fid===b.dataset.f);if(!f)return;
+    ask('ลบไฟล์หลัก',`ลบ "${f.name}" ออกจาก ${m.sub}? ทีมจะโหลดไม่ได้อีก`,async()=>{m.files=m.files.filter(x=>x.fid!==f.fid);log(`ลบไฟล์หลัก ${m.sub}: ${f.name}`);save();await deleteFileChunks(f)});
+  }else if(act==='a-dl-main'){const f=m.files.find(x=>x.fid===b.dataset.f);if(f)downloadFile(f)}
+  else if(act==='a-dl-sub'){
+    const x=db.submissions.find(y=>y.id===b.dataset.id);if(!x)return;
+    const mm=getM(x.m);if(mm&&mm.reviewed[x.team]!==x.id){mm.reviewed[x.team]=x.id;save()}
+    downloadFile(x);
+  }else if(act==='a-score'){
+    const row=b.closest('.scrow'),inp=row&&row.querySelector('input[data-act="score"]'),v=inp?inp.value:'';
+    if(v===''||isNaN(+v)||+v<0||+v>100)return notify('กรอกคะแนน 0–100');
+    awardScore(mid,team,+v);
+  }else if(act==='a-up'||act==='a-down'){
+    const o=rankDraft(m).slice(),i=o.indexOf(team),j=act==='a-up'?i-1:i+1;
+    if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];m.order=o;save();
+  }else if(act==='a-auto'){m.order=[];save()}
+  else if(act==='a-publish'){
+    const miss=db.teams.filter(t=>!m.scores[t.id]).map(t=>t.name);
+    ask(m.published?'ประกาศผลใหม่':'ประกาศผล',`ประกาศผล ${m.sub} · ${m.title} ให้ทุกทีม?${m.noRank?'':'\n\nอันดับที่จะประกาศ: '+rankDraft(m).map((id,i)=>(i+1)+'. '+tm(id).name).join(' · ')}${miss.length?'\n\n⚠️ ยังไม่ได้ให้คะแนน: '+miss.join(', '):''}\n\nทุกทีมจะได้รับแจ้งเตือนทันที`,()=>publishMission(mid));
+  }
+});
+
+/* ----- ตรวจสถานะปลดล็อกตามเวลา (ทุก 30 วินาที) ----- */
+function msTick(){
+  if(!cur)return;
+  db.missions.forEach(m=>{const s=mState(m);if(msStates[m.id]!==undefined&&msStates[m.id]!==s&&!admin&&s==='open'){beep();notify(`🔓 ${m.sub} ปลดล็อกแล้ว! เริ่มทำได้เลย`,7000)}msStates[m.id]=s});
+  if($('missions').classList.contains('active'))renderMissions();
+  if(admin&&!$('missionAdmin').classList.contains('hidden'))renderAdminMissions();
+}
+setInterval(msTick,30000);
 
 /* ---------- render ---------- */
 function render(){
@@ -609,8 +934,8 @@ function render(){
   $('walletTeam').innerHTML=db.teams.map(t=>`<option value="${t.id}" ${selectedTeam===t.id?'selected':''}>${safe(t.emoji)} ${safe(t.name)}</option>`).join('');
   renderMarket();
   $('rateLabel').textContent=db.rate;
-  renderWallet();renderAuction();renderTV();
-  if(admin)renderAdmin();
+  renderWallet();renderAuction();renderTV();renderMissions();
+  if(admin){renderAdmin();renderAdminMissions()}
 }
 
 const lum=c=>{const n=parseInt(String(c).slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
@@ -970,7 +1295,7 @@ $('importFile').onchange=async e=>{
   }catch{notify('ไฟล์ JSON ไม่ตรงกับรูปแบบระบบ')}
   e.target.value='';
 };
-$('resetBtn').onclick=()=>ask('รีเซ็ตการกระทำทั้งหมด','ลบประวัติธุรกรรม สิทธิ์ที่แลก ห้องประมูล และบันทึกการใช้งานทั้งหมด แล้วให้ทุกทีมเริ่มที่ 100 CC และ 0 CB\n\nรหัสผ่าน ชื่อทีม กิจกรรม รายการสิทธิ์ และอัตราแลกจะ\"คงเดิม\"\n\nถ้าเชื่อมต่อ Cloud อยู่ ทุกเครื่องจะเห็นข้อมูลใหม่ทันที ย้อนกลับไม่ได้ ยืนยันหรือไม่?',()=>{const sd=rawSeed();db.transactions=sd.transactions;db.auctions=[];db.audit=[];lastLeader=null;lastPending=null;log('รีเซ็ตการกระทำทั้งหมด: ทุกทีมเริ่มที่ 100 CC');save(true);showTab('dashboard');notify('รีเซ็ตแล้ว ✅ ทุกทีมเริ่มที่ 100 CC (รหัสผ่านและการตั้งค่าคงเดิม)',5000)});
+$('resetBtn').onclick=()=>ask('รีเซ็ตการกระทำทั้งหมด','ลบประวัติธุรกรรม สิทธิ์ที่แลก ห้องประมูล งานที่ส่ง คะแนน Mission และบันทึกการใช้งานทั้งหมด แล้วให้ทุกทีมเริ่มที่ 100 CC และ 0 CB\n\nรหัสผ่าน ชื่อทีม กิจกรรม รายการสิทธิ์ และอัตราแลกจะ\"คงเดิม\"\n\nถ้าเชื่อมต่อ Cloud อยู่ ทุกเครื่องจะเห็นข้อมูลใหม่ทันที ย้อนกลับไม่ได้ ยืนยันหรือไม่?',()=>{const sd=rawSeed();db.transactions=sd.transactions;db.auctions=[];db.audit=[];db.submissions=[];db.notices=[];db.missions.forEach(m=>{m.scores={};m.reviewed={};m.order=[];m.published=false;delete m.rankOrder;delete m.publishedAt});lastLeader=null;lastPending=null;lastSubs=null;log('รีเซ็ตการกระทำทั้งหมด: ทุกทีมเริ่มที่ 100 CC');save(true);showTab('dashboard');notify('รีเซ็ตแล้ว ✅ ทุกทีมเริ่มที่ 100 CC (รหัสผ่านและการตั้งค่าคงเดิม)',5000)});
 
 /* ธีม + ซิงก์ข้ามแท็บ */
 function setTheme(d){document.body.classList.toggle('dark',d);try{localStorage.setItem(THEME,d?'1':'0')}catch{}}
@@ -1019,6 +1344,9 @@ function mergeForCloud(remote,mine,isAdm){
     base.bids=mergeBids(r.bids||[],m?m.bids||[]:[]);return base}).concat(ma.filter(a=>!ram.has(a.id)));
   const seen=new Set(),au=[];[...(remote.audit||[]),...(mine.audit||[])].forEach(a=>{const k=a.time+a.text;if(!seen.has(k)){seen.add(k);au.push(a)}});
   out.audit=au.sort((a,b)=>new Date(a.time)-new Date(b.time)).slice(-500);
+  const uni=(a,b)=>{const m=new Map();[...(a||[]),...(b||[])].forEach(x=>{if(!m.has(x.id))m.set(x.id,x)});return[...m.values()]};
+  out.submissions=uni(remote.submissions,mine.submissions);
+  out.notices=uni(remote.notices,mine.notices);
   return out;
 }
 async function cloudPush(force){
