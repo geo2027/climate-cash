@@ -457,6 +457,8 @@ body.locked header,body.locked main,body.locked .ticker,body.locked footer,body.
 <dialog id="winDialog"><div class="dialogbody"><div id="winBody"></div><div class="actions" style="justify-content:center;margin-top:16px"><button id="winSlip" class="outline hidden">🧾 ดูสลิป</button><button id="winClose" class="primary">ปิด</button></div></div></dialog>
 <div id="notice"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
@@ -1226,7 +1228,7 @@ function applyRole(){
   render();showTab('dashboard');
 }
 function doLogout(){
-  tvClose();cur=null;admin=false;try{sessionStorage.removeItem('cpw_user')}catch{}
+  tvClose();clearQr();cur=null;admin=false;try{sessionStorage.removeItem('cpw_user')}catch{}
   $('confirmDialog').open&&$('confirmDialog').close();applyRole();
 }
 $('logoutBtn').onclick=doLogout;$('logout').onclick=doLogout;
@@ -1386,7 +1388,88 @@ function cloudInit(){
 }
 cloudInit();
 
+/* ---------- QR เข้าระบบ ---------- */
+const qrCard=document.createElement('div');
+qrCard.className='card';qrCard.style.marginTop='16px';
+qrCard.innerHTML='<h3>📱 QR เข้าระบบ</h3><p class="muted">สแกนแล้วเข้าบัญชีได้ทันที ใครมีรูป QR ก็เข้าได้ แจกเฉพาะเจ้าของ ถ้าเปลี่ยนรหัสผ่านต้องสร้างใหม่</p><label>รหัสผ่านผู้ดูแล (กรอกเฉพาะเมื่อต้องการ QR ผู้ดูแล)</label><input type="password" id="qrAdminPass" autocomplete="off"><div class="actions" style="margin-top:10px"><button type="button" class="primary" id="qrMake">สร้าง QR</button></div><div id="qrList" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:14px"></div>';
+$('rollPins').closest('.card').after(qrCard);
+const clearQr=()=>{$('qrList').innerHTML='';$('qrAdminPass').value=''};
+function addQr(who,secret,label){
+  const url=location.origin+location.pathname+'#qr='+who+'.'+encodeURIComponent(secret);
+  const tmp=document.createElement('div');
+  new QRCode(tmp,{text:url,width:480,height:480,correctLevel:QRCode.CorrectLevel.M});
+  const c=document.createElement('canvas');c.width=560;c.height=640;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,560,640);
+  g.drawImage(tmp.querySelector('canvas'),40,40,480,480);
+  g.fillStyle='#000';g.font='bold 36px sans-serif';g.textAlign='center';g.fillText(label,280,585,520);
+  const png=c.toDataURL('image/png'),box=document.createElement('div');box.style.cssText='text-align:center;width:180px';
+  box.innerHTML=`<img src="${png}" alt="${safe(label)}" style="width:100%;border-radius:10px"><a class="btn outline" download="QR-${who}.png" href="${png}" style="display:inline-block;margin-top:6px;text-decoration:none">⬇️ บันทึกรูป</a>`;
+  $('qrList').appendChild(box);
+}
+$('qrMake').onclick=async()=>{
+  if(!admin)return;
+  if(!window.QRCode)return notify('โหลดตัวสร้าง QR ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช');
+  if(!location.protocol.startsWith('http'))return notify('ต้องสร้าง QR จากหน้าเว็บจริง ไม่ใช่ไฟล์ในเครื่อง');
+  const raw=$('qrAdminPass').value,pw=norm(raw);
+  if(raw){
+    const ok=db.passHash?(await sha(pw))===db.passHash:pw===norm(db.passPlain);
+    if(!ok)return notify('รหัสผ่านผู้ดูแลไม่ถูกต้อง');
+  }
+  $('qrList').innerHTML='';
+  db.teams.forEach(t=>addQr(String(t.id),t.pass,t.name));
+  if(raw)addQr('admin',pw,'ผู้ดูแลระบบ');
+};
+async function qrLogin(){
+  const m=location.hash.match(/^#qr=(admin|\d+)\.(.+)$/);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  let pw;try{pw=decodeURIComponent(m[2])}catch{return}
+  if(cur)doLogout();
+  for(let i=0;i<50&&cloud.ref&&!cloud.ready;i++)await new Promise(r=>setTimeout(r,200));
+  if(cloud.ref&&!cloud.ready)return notify('เชื่อมต่อข้อมูลไม่ได้ กรุณาสแกนใหม่');
+  const sel=m[1]==='admin'?{role:'admin'}:{role:'team',id:+m[1]};
+  if(sel.role==='team'&&!db.teams.some(t=>t.id===sel.id))return notify('ไม่พบทีมนี้');
+  pickGate(sel);$('gatePass').value=pw;
+  await $('gateForm').onsubmit({preventDefault(){}});
+}
+addEventListener('hashchange',qrLogin);
+
+/* ---------- สแกน QR หน้าเข้าระบบ ---------- */
+const scanBox=document.createElement('div');
+scanBox.style.cssText='margin:12px 0;text-align:center';
+scanBox.innerHTML='<button type="button" class="primary" id="scanBtn" style="width:100%">📷 สแกน QR เข้าระบบ</button><video id="scanVideo" playsinline muted class="hidden" style="width:100%;max-width:360px;border-radius:14px;margin-top:10px"></video>';
+$('gateTeams').before(scanBox);
+let scanStream=null,scanRun=0;
+function stopScan(){scanRun++;if(scanStream)scanStream.getTracks().forEach(t=>t.stop());scanStream=null;$('scanVideo').classList.add('hidden');$('scanBtn').textContent='📷 สแกน QR เข้าระบบ'}
+async function startScan(){
+  const native='BarcodeDetector' in window;
+  if(!native&&!window.jsQR)return notify('โหลดตัวสแกนไม่ได้ ใช้กล้องมือถือสแกนแทน');
+  if(!navigator.mediaDevices?.getUserMedia)return notify('เบราว์เซอร์นี้เปิดกล้องไม่ได้ ลองเปิดด้วย Chrome หรือ Safari');
+  const run=++scanRun,v=$('scanVideo');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    if(run!==scanRun){stream.getTracks().forEach(t=>t.stop());return}
+    scanStream=stream;v.srcObject=stream;v.classList.remove('hidden');$('scanBtn').textContent='✖ ปิดกล้อง';await v.play();
+  }catch(e){stopScan();return notify('เปิดกล้องไม่ได้ กรุณาอนุญาตให้ใช้กล้อง')}
+  const det=native?new BarcodeDetector({formats:['qr_code']}):null,c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});
+  const tick=async()=>{
+    if(run!==scanRun)return;
+    if(cur)return stopScan();
+    let text='';
+    try{
+      if(det)text=(await det.detect(v))[0]?.rawValue||'';
+      else if(v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;g.drawImage(v,0,0);text=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data||''}
+    }catch(e){console.warn(e)}
+    if(run!==scanRun)return;
+    const i=text.indexOf('#qr=');
+    if(i>=0){stopScan();history.replaceState(null,'',location.pathname+location.search+text.slice(i));return qrLogin()}
+    setTimeout(tick,250);
+  };
+  tick();
+}
+$('scanBtn').onclick=()=>scanStream?stopScan():startScan();
+
 applyRole();
+qrLogin();
 </script>
 </body>
 </html>
