@@ -488,6 +488,9 @@ const MISSION_DEF=[
   rubric:[['ความครบถ้วนเครื่องมือ',25],['เชื่อมโยงข้อมูลกับปัญหา',30],['แผนเก็บข้อมูล',25],['ความพร้อมโครงการ',20]],
   evidence:'Assignment 4 ชุด ส่งไม่เกิน 15 มกราคม 2570',tool:'Green Sandbox Prototype และการเก็บข้อมูลภาคสนาม'}
 ];
+const MISSION_STEPS=['Mentor ชี้แจงเป้าหมายและแบ่งหน้าที่ก่อนเริ่ม','สมาชิกศึกษาข้อมูลและลงมือทำตามโจทย์ โดยบันทึกแหล่งข้อมูลและข้อจำกัด','ตรวจความครบถ้วนตาม Rubric ก่อนส่งงานภายในเวลาที่กำหนด','นำเสนอผลและตอบคำถามด้วยหลักฐาน ไม่ให้ Mentor ทำงานแทนสมาชิก','ตรวจคะแนนและยอด CC หลังประกาศผล'];
+const blackRoom=m=>m&&!m.noRank&&m.published?(m.rankOrder||[]).slice(-2):[];
+const hideScore=d=>admin?d:String(d).replace(/\s*·\s*[\d.]+\/100/g,'');
 const norm=v=>String(v??'').trim().toLowerCase();
 const DEFAULT_PASS=['Mangrove01','Coral02','Monsoon03','Glacier04','Savanna05','Tundra06','Lagoon07','Canopy08'];
 const TEAM_DEF=[
@@ -631,7 +634,7 @@ function loadSeen(){if(seenNotices)return;let raw=null;try{raw=localStorage.getI
 function saveSeen(){try{localStorage.setItem('cpw_seen_notices',JSON.stringify([...seenNotices]))}catch{}}
 function unseenNotices(){loadSeen();return db.notices.filter(n=>!seenNotices.has(n.id))}
 function markNoticesSeen(){unseenNotices().forEach(n=>seenNotices.add(n.id));saveSeen();updatePending()}
-function noticeText(n,team){const m=getM(n.mission);let t='📢 '+n.text;if(m&&team){const sc=m.scores[team],rk=(m.rankOrder||[]).indexOf(team)+1;t+=' · ทีมคุณ'+(rk?` อันดับ ${rk}`:'')+(sc?` ได้ ${sc.cc} CC`:'')}return t}
+function noticeText(n,team){const m=getM(n.mission);let t='📢 '+n.text;if(m&&team){const rk=(m.rankOrder||[]).indexOf(team)+1;if(rk)t+=' · ทีมคุณอันดับ '+rk;if(blackRoom(m).includes(team))t+=' · ⚫ ถูกเรียกเข้าห้องดำ'}return t}
 function updatePending(){
   const bar=$('pendingBar'),bd=$('navBadge');
   if(!admin){
@@ -710,6 +713,7 @@ async function deleteFileChunks(meta){try{for(let i=0;i<meta.chunks;i++)await mc
 const uploadErr=e=>e&&e.message==='toobig'?`ไฟล์ใหญ่เกิน ${MAX_MB} MB`:e&&e.message==='nocloud'?'ยังเชื่อมต่อ Cloud ไม่ได้ ลองใหม่อีกครั้ง':'ส่งไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง (ผู้ดูแลต้องอัปเดต Rules ใน Firebase ให้รองรับไฟล์ด้วย)';
 
 /* ----- หน้า Mission ของทีม ----- */
+const blackBox=t=>`<div style="background:#111;color:#fff;border:2px solid #e5384f;border-radius:12px;padding:12px;margin:8px 0;font-weight:800;text-align:center">${t}</div>`;
 function missionCard(m,team,adm){
   const st=mState(m);
   if(st==='locked'&&!adm)
@@ -727,14 +731,14 @@ function missionCard(m,team,adm){
   let res='';
   if(m.published){
     const ro=m.rankOrder||[];
-    if(adm)res=`<div class="card" style="box-shadow:none;background:var(--soft)"><b>📢 ประกาศผลแล้ว</b>${ro.length?`<div class="stack" style="gap:6px;margin-top:8px">${ro.map((id,i)=>`<div class="mrk"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)}</div>`).join('')}</div>`:''}</div>`;
-    else{const sc=m.scores[team],rk=ro.indexOf(team)+1;
-      res=`<div class="card" style="box-shadow:none;background:var(--soft)"><b>📢 ผลประกาศ</b><p style="margin:6px 0">${sc?`คะแนนทีมคุณ <b>${sc.score}/100</b> → ได้ <b>${sc.cc} CC</b>`:'ยังไม่มีคะแนนของทีมคุณ'}${!m.noRank&&rk?` · อันดับ <b>${rk}</b> จาก ${ro.length}`:''}</p>${ro.length?`<div class="stack" style="gap:6px">${ro.map((id,i)=>`<div class="mrk ${id===team?'me':''}"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)}</div>`).join('')}</div>`:''}</div>`}
+    if(adm)res=`<div class="card" style="box-shadow:none;background:var(--soft)"><b>📢 ประกาศผลแล้ว</b>${blackRoom(m).length?blackBox('⚫ เรียกเข้าห้องดำ: '+blackRoom(m).map(id=>safe(tm(id).name)).join(' และ ')):''}${ro.length?`<div class="stack" style="gap:6px;margin-top:8px">${ro.map((id,i)=>`<div class="mrk"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)}</div>`).join('')}</div>`:''}</div>`;
+    else{const rk=ro.indexOf(team)+1,br=blackRoom(m);
+      res=`<div class="card" style="box-shadow:none;background:var(--soft)"><b>📢 ผลประกาศ</b><p style="margin:6px 0">${m.noRank?'Mission นี้ไม่จัดอันดับ':rk?`ทีมคุณได้อันดับ <b>${rk}</b> จาก ${ro.length}`:'ยังไม่มีอันดับของทีมคุณ'}</p>${br.includes(team)?blackBox('⚫ ทีมของคุณถูกเรียกตัวเข้าห้องดำ'):''}${ro.length?`<div class="stack" style="gap:6px">${ro.map((id,i)=>`<div class="mrk ${id===team?'me':''}"><b>${i+1}</b> ${safe(tm(id).emoji)} ${safe(tm(id).name)}${br.includes(id)?' <span class="tag warn">⚫ ห้องดำ</span>':''}</div>`).join('')}</div>`:''}</div>`}
   }
   return`<details class="mc" data-m="${m.id}" ${open?'open':''}><summary><div><div class="msub">${safe(m.sub)}</div><div class="mt">${safe(m.title)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${tag}<span class="tag">สูงสุด ${m.max} CC</span>${m.published?'<span class="tag ok">📢 ประกาศผลแล้ว</span>':''}</div></summary><div class="mb">
     <div class="muted">📅 ${fmtD(m.start)} – ${fmtD(m.due)} (ส่งภายใน 23:59 น. ของวันกำหนดส่ง)</div>
-    <div><b>โจทย์และวิธีดำเนินการ</b><p style="margin:6px 0">${safe(m.desc)}</p></div>
-    <div>${rub}<p class="hint" style="margin:6px 0 0">CC ที่ได้ = คะแนน ÷ 100 × ${m.max} (ปัดเศษ 0.5 ขึ้นไปปัดขึ้น)</p></div>
+    <div><b>โจทย์และวิธีดำเนินการ</b><p style="margin:6px 0">${safe(m.desc)}</p><ol style="margin:6px 0;padding-left:20px">${MISSION_STEPS.map(x=>`<li style="margin:4px 0">${safe(x)}</li>`).join('')}</ol></div>
+    <div>${rub}</div>
     <div><b>หลักฐานที่ต้องส่ง</b><p style="margin:6px 0">${safe(m.evidence)}</p></div>
     <div><b>เครื่องมือที่ใช้ในค่าย</b><p style="margin:6px 0">${safe(m.tool)}</p></div>
     <div><b>📎 ไฟล์หลักสำหรับดาวน์โหลด</b><div class="stack" style="gap:8px;margin-top:6px">${files}</div></div>
@@ -833,7 +837,7 @@ function awardScore(mid,team,score){
   m.scores[team]={score,cc,time:new Date().toISOString()};
   delete msDraft[mid+'_'+team];
   log(`${m.sub} · ${tm(team).name}: ${score}/100 → ${cc} CC${prev?` (เดิม ${prev.cc} CC)`:''}`);
-  if(delta!==0)addTx({team,kind:delta>0?'earn':'fine',amount:delta,description:prev?`ปรับคะแนน ${m.sub} · ${score}/100`:`${m.sub} ${m.title} · ${score}/100`,mission:mid});
+  if(delta!==0)addTx({team,kind:delta>0?'earn':'fine',amount:delta,description:prev?`ปรับ CC ${m.sub}`:`${m.sub} ${m.title}`,mission:mid});
   else save();
   notify(`${tm(team).emoji} ${tm(team).name}: ${score}/100 → ${delta>=0?'+':''}${delta} CC (รวมจาก Mission นี้ ${cc} CC)`,4500);
 }
@@ -892,7 +896,7 @@ $('missionAdminList').addEventListener('click',async e=>{
   }else if(act==='a-auto'){m.order=[];save()}
   else if(act==='a-publish'){
     const miss=db.teams.filter(t=>!m.scores[t.id]).map(t=>t.name);
-    ask(m.published?'ประกาศผลใหม่':'ประกาศผล',`ประกาศผล ${m.sub} · ${m.title} ให้ทุกทีม?${m.noRank?'':'\n\nอันดับที่จะประกาศ: '+rankDraft(m).map((id,i)=>(i+1)+'. '+tm(id).name).join(' · ')}${miss.length?'\n\n⚠️ ยังไม่ได้ให้คะแนน: '+miss.join(', '):''}\n\nทุกทีมจะได้รับแจ้งเตือนทันที`,()=>publishMission(mid));
+    ask(m.published?'ประกาศผลใหม่':'ประกาศผล',`ประกาศผล ${m.sub} · ${m.title} ให้ทุกทีม?${m.noRank?'':'\n\nอันดับที่จะประกาศ: '+rankDraft(m).map((id,i)=>(i+1)+'. '+tm(id).name).join(' · ')}${miss.length?'\n\n⚠️ ยังไม่ได้ให้คะแนน: '+miss.join(', '):''}${m.noRank?'':'\n\n⚫ เข้าห้องดำ: '+rankDraft(m).slice(-2).map(id=>tm(id).name).join(' และ ')}\n\nทุกทีมจะได้รับแจ้งเตือนทันที`,()=>publishMission(mid));
   }
 });
 
@@ -927,7 +931,7 @@ function render(){
   requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#board .bar i').forEach(i=>i.style.width=i.dataset.w+'%')));
   document.querySelectorAll('[data-team]').forEach(el=>{if(el.closest('#board,#podium'))el.onclick=()=>{const id=+el.dataset.team;if(!admin&&id!==cur.id)return notify('ดูบัญชีได้เฉพาะทีมของคุณ');selectedTeam=id;showTab('wallet');renderWallet()}});
 
-  $('recent').innerHTML=db.transactions.slice(-8).reverse().map(t=>`<div class="item row"><div><b>${safe(tm(t.team).emoji)} ${safe(tm(t.team).name)}</b><div class="muted">${safe(t.description)} · ${stamp(t.time)}</div></div><b class="${t.amount>=0?'positive':'negative'}">${t.amount>0?'+':''}${money(t.amount)}${t.cbDelta&&!t.amount?' CB':' CC'}</b></div>`).join('')||'<p class="muted">ยังไม่มีรายการ</p>';
+  $('recent').innerHTML=db.transactions.slice(-8).reverse().map(t=>`<div class="item row"><div><b>${safe(tm(t.team).emoji)} ${safe(tm(t.team).name)}</b><div class="muted">${safe(hideScore(t.description))} · ${stamp(t.time)}</div></div><b class="${t.amount>=0?'positive':'negative'}">${t.amount>0?'+':''}${money(t.amount)}${t.cbDelta&&!t.amount?' CB':' CC'}</b></div>`).join('')||'<p class="muted">ยังไม่มีรายการ</p>';
 
   renderChart();
   $('walletTeam').classList.toggle('hidden',!admin);
@@ -979,7 +983,7 @@ function renderWallet(){
   const t=tm(selectedTeam),rk=ranking().findIndex(x=>x.t.id===t.id)+1,b=bal(t.id);
   const hero=$('walletHero');hero.style.setProperty('--c',t.color);hero.dataset.emoji=t.emoji;
   hero.innerHTML=`<div class="muted">${safe(t.emoji)} ${safe(t.name)}</div><div class="stat${b<0?' negative':''}">${money(b)} CC</div><div class="muted">ธนบัตรจำลองคงเหลือ ${money(cbBal(t.id))} CB</div><div class="chips">${t.scarf?`<span>ผ้าผูกคอสี${safe(t.scarf)}</span>`:''}<span>อันดับ #${rk}/${db.teams.length}</span><span>ได้รับสะสม ${money(earnedOf(t.id))} CC</span><span>${db.transactions.filter(x=>x.team===t.id).length} รายการ</span></div>`;
-  $('walletHistory').innerHTML=db.transactions.filter(x=>x.team===t.id).slice().reverse().map(x=>`<tr><td>${stamp(x.time)}</td><td>${safe(x.description)}${['perk','exchange','auction'].includes(x.kind)&&isEff(x)?` <button class="smallbtn outline slipBtn" data-id="${x.id}">🧾 สลิป</button>`:''}${x.reversedBy?' <span class="tag warn">ถูกกลับรายการ</span>':''}${x.cbDelta?`<div class="hint">CB ${x.cbDelta>0?'+':''}${money(x.cbDelta)}</div>`:''}</td><td class="${x.amount>=0?'positive':'negative'}">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')||'<tr><td colspan="3">ยังไม่มีธุรกรรม</td></tr>';
+  $('walletHistory').innerHTML=db.transactions.filter(x=>x.team===t.id).slice().reverse().map(x=>`<tr><td>${stamp(x.time)}</td><td>${safe(hideScore(x.description))}${['perk','exchange','auction'].includes(x.kind)&&isEff(x)?` <button class="smallbtn outline slipBtn" data-id="${x.id}">🧾 สลิป</button>`:''}${x.reversedBy?' <span class="tag warn">ถูกกลับรายการ</span>':''}${x.cbDelta?`<div class="hint">CB ${x.cbDelta>0?'+':''}${money(x.cbDelta)}</div>`:''}</td><td class="${x.amount>=0?'positive':'negative'}">${x.amount>0?'+':''}${money(x.amount)}</td></tr>`).join('')||'<tr><td colspan="3">ยังไม่มีธุรกรรม</td></tr>';
   document.querySelectorAll('.slipBtn').forEach(b=>b.onclick=()=>showSlip(db.transactions.find(y=>y.id===b.dataset.id)));
   const inv=db.transactions.filter(x=>x.team===t.id&&x.kind==='perk'&&isEff(x));
   const mine=!admin&&cur&&cur.id===t.id;
