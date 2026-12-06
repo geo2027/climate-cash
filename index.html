@@ -1130,6 +1130,15 @@ body.dark .ct-h b.up{color:#0a7a63}body.dark .ct-h b.down{color:#c2413a}body.dar
   .ch-tip{width:190px}
 }
 @media (prefers-reduced-motion:reduce){.rx.new,.rx.new .rx-av,.rx-live{animation:none}}
+
+/* ---- โหมดประหยัดแรงมือถือ ---- */
+@media (max-width:820px),(pointer:coarse){
+  *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .fx .topo,.aur,.globe .ball::before,.globe .sat,.ticker div,.bidtick div,.hero-wallet:after,.cc-mascot,.cc-bub,[class*="mz-"],.live:before{animation:none!important}
+  .aur{filter:none!important;opacity:.25}
+  .card,.mc,.hero-wallet,.paper{box-shadow:0 2px 8px #0002!important}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -1691,6 +1700,8 @@ const fmtD=d=>{const[y,m,x]=String(d).split('-').map(Number);return`${x} ${MSN[m
 const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.ceil(n/1024))+' KB';
 const mStart=m=>new Date(m.start+'T00:00:00+07:00'),mEnd=m=>new Date(m.due+'T23:59:59+07:00');
 function mState(m){if(m.override==='open')return'open';if(m.override==='closed')return'closed';const n=Date.now();return n<mStart(m)?'locked':n>mEnd(m)?'closed':'open'}
+const fmtCd=ms=>{const t=Math.max(0,Math.floor(ms/1000)),d=Math.floor(t/86400),p=n=>String(n).padStart(2,'0');return(d?d+' วัน ':'')+p(Math.floor(t%86400/3600))+':'+p(Math.floor(t%3600/60))+':'+p(t%60)};
+const cdSpan=at=>`<b class="mcd" data-end="${+at}" style="font-variant-numeric:tabular-nums">${fmtCd(at-Date.now())}</b>`;
 const fmtLeft=ms=>{const s=Math.max(0,Math.floor(ms/60000)),d=Math.floor(s/1440),h=Math.floor(s%1440/60),mi=s%60;return(d?d+' วัน ':'')+(d||h?h+' ชม. ':'')+mi+' นาที'};
 const ccFor=(score,max)=>Math.floor(score*max/100+.5+1e-9);
 const getM=id=>db.missions.find(m=>m.id===Number(id));
@@ -1731,8 +1742,8 @@ const blackBox=t=>`<div style="background:#111;color:#fff;border:2px solid #e538
 function missionCard(m,team,adm){
   const st=mState(m);
   if(st==='locked'&&!adm)
-    return`<div class="mc lk"><div style="padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="msub">${safe(m.sub)}</div><div class="mt">🔒 ยังไม่ปลดล็อก</div></div><span class="tag">ปลดล็อก ${fmtD(m.start)} เวลา 00:00 น. · อีก ${fmtLeft(mStart(m)-Date.now())}</span></div></div>`;
-  const tag=st==='locked'?`<span class="tag">🔒 ปลดล็อก ${fmtD(m.start)}</span>`:st==='open'?`<span class="tag ok">🟢 เปิดอยู่ · เหลือ ${fmtLeft(mEnd(m)-Date.now())}</span>`:'<span class="tag warn">⏹ ปิดรับงานแล้ว</span>';
+    return`<div class="mc lk"><div style="padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="msub">${safe(m.sub)}</div><div class="mt">🔒 ยังไม่ปลดล็อก</div></div><span class="tag">ปลดล็อก ${fmtD(m.start)} เวลา 00:00 น. · ⏳ อีก ${cdSpan(mStart(m))}</span></div></div>`;
+  const tag=st==='locked'?`<span class="tag">🔒 ปลดล็อก ${fmtD(m.start)}</span>`:st==='open'?`<span class="tag ok">🟢 เปิดอยู่ · ⏳ เหลือ ${cdSpan(mEnd(m))}</span>`:'<span class="tag warn">⏹ ปิดรับงานแล้ว</span>';
   const open=msTouched?msOpen.has(m.id):st==='open';
   const rub=`<table class="rub"><tr><th>เกณฑ์</th><th>คะแนนเต็ม</th></tr>${m.rubric.map(r=>`<tr><td>${safe(r[0])}</td><td>${r[1]}</td></tr>`).join('')}<tr><th>รวม</th><th>100</th></tr></table>`;
   const files=m.files.length?m.files.map(f=>`<div class="fbtn"><span>📎 <span class="fn" style="max-width:210px">${safe(f.name)}</span> <span class="hint">(${fmtSize(f.size)})</span></span><button class="smallbtn primary" data-act="dl-main" data-m="${m.id}" data-f="${safe(f.fid)}">⬇️ ดาวน์โหลด</button></div>`).join(''):'<p class="muted" style="margin:0">ผู้ดูแลยังไม่ได้แนบไฟล์หลักสำหรับ Mission นี้</p>';
@@ -1918,10 +1929,10 @@ $('missionAdminList').addEventListener('click',async e=>{
 function msTick(){
   if(!cur)return;
   db.missions.forEach(m=>{const s=mState(m);if(msStates[m.id]!==undefined&&msStates[m.id]!==s&&!admin&&s==='open'){beep();notify(`🔓 ${m.sub} ปลดล็อกแล้ว! เริ่มทำได้เลย`,7000)}msStates[m.id]=s});
-  if($('missions').classList.contains('active'))renderMissions();
-  if(admin&&!$('missionAdmin').classList.contains('hidden'))renderAdminMissions();
+  const sig=db.missions.map(m=>mState(m)).join();if(sig!==msTick.sig){msTick.sig=sig;if($('missions').classList.contains('active'))renderMissions();if(admin&&!$('missionAdmin').classList.contains('hidden'))renderAdminMissions()}
 }
 setInterval(msTick,30000);
+setInterval(()=>{let hit=false;document.querySelectorAll('.mcd').forEach(el=>{const d=+el.dataset.end-Date.now();el.textContent=fmtCd(d);if(d<=0)hit=true});if(hit&&cur)msTick()},1000);
 
 /* ---------- render ---------- */
 /* ---------- live effects ---------- */
