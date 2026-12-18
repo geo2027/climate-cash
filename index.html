@@ -1411,7 +1411,8 @@ body.scrolling *,body.scrolling *::before,body.scrolling *::after{animation-play
         <li><b>8 กลุ่มใหญ่</b> เล่นเป็นกลุ่ม Mentor IDs 1–8 (นีโม่ ฉลาม วาฬ โลมา แมวน้ำ ปลาดาว เต่า ปลาหมึก)</li>
         <li>เปิดหนึ่งรอบครั้งละ <b>1–2 กลุ่ม</b> (คู่ใช้เหตุการณ์เดียวกัน) แต่ละกลุ่ม<b>ยืนยันผลได้ครั้งเดียว</b>ตลอดฐาน</li>
         <li>ลงทุน <b>5–20 CC</b> เลือกได้ไม่เกิน <b>5 โครงการจาก 12 โครงการ</b> ไม่ซ้ำกัน และต้องเหลือ <b>40 CC</b> ก่อนการประมูล</li>
-        <li>ล็อกแผนแล้ว<b>ตัดยอดจริง</b>ในระบบ ยกเลิกรอบก่อนสุ่มได้ และคืนทุนเต็มจำนวนทั้งกลุ่ม</li>
+        <li>🧪 <b>โหมดทดลองเล่น</b> ครูเปิดรอบฝึกได้ทุกทีม (รวมทีมที่เล่นจบแล้ว) <b>ไม่ตัด/ไม่คืน CC ไม่นับเป็นผลจริง</b> แก้แผน สุ่มใหม่ หรือยกเลิกได้ทุกขั้นตอน</li>
+        <li>ล็อกแผนแล้ว<b>ตัดยอดจริง</b>ในระบบ ยกเลิกรอบได้ก่อนกดยืนยันผล (แม้สุ่มเหตุการณ์แล้ว) และคืนทุนเต็มจำนวนทั้งกลุ่ม</li>
         <li>เมื่อทุกกลุ่มล็อกแผน ครูสุ่ม <b>1 ใน 5 เหตุการณ์</b>เท่าเทียมกัน ลดความเสียหาย 25% ต่อโครงการที่ป้องกันภัย (สูงสุด 100%)</li>
         <li>ครูตรวจสอบผลก่อนกดยืนยันคืนทุนและรางวัล ไม่บันทึกซ้ำ <b>ยืนยันแล้วห้ามสุ่มใหม่หรือย้อนธุรกรรม</b> (ธุรกรรมฐาน 5 แยกเป็นรายการ)</li>
       </ol>
@@ -2223,16 +2224,17 @@ function ctApply(d,action,p,who){
   const fail=m=>{throw new Error(m)},now=new Date().toISOString(),isA=who.role==='admin',R=d.ct;
   const bl=id=>d.transactions.reduce((s,t)=>t.team===id?s+t.amount:s,0);
   const nm=id=>(d.teams.find(t=>t.id===id)||{}).name||id;
-  const add=(team,kind,amount,desc)=>{if(bl(team)+amount<0)fail('ยอด CC ไม่เพียงพอ');d.transactions.push({id:uid(),team,kind,amount,description:desc,cbDelta:0,time:now})};
-  const lg=t=>d.audit.push({time:now,text:'ฐาน 5: '+t});
+  const add=(team,kind,amount,desc)=>{if(r&&r.trial)return;if(bl(team)+amount<0)fail('ยอด CC ไม่เพียงพอ');d.transactions.push({id:uid(),team,kind,amount,description:desc,cbDelta:0,time:now})};
+  const lg=t=>d.audit.push({time:now,text:'ฐาน 5'+(r&&r.trial?' (ทดลอง)':'')+': '+t});
   let r=ctActiveOf(d);
   if(action==='open'){
     if(!isA)fail('เฉพาะผู้ดูแลเปิดรอบได้');
     const t=Array.isArray(p.teams)?p.teams:[];
+    const trial=!!p.trial;
     if(r)fail('มีรอบที่กำลังเล่นอยู่');
-    if(!t.length||t.length>2||new Set(t).size!==t.length||t.some(id=>!d.teams.some(x=>x.id===id)||ctDoneOf(d).includes(id)))fail('เลือก 1–2 ทีมที่ยังไม่จบการแข่งขัน');
-    if(t.some(id=>bl(id)<CT.reserve+CT.minimum))fail('CC ไม่พอสำหรับลงทุนและสำรอง (ต้องมีอย่างน้อย 45 CC)');
-    r={id:R.nextId++,phase:'open',shock_id:null,created_at:now,entries:t.map(id=>({team_id:id,locked:false,projects:[],cost:null,result:null})),winners:[]};
+    if(!t.length||t.length>2||new Set(t).size!==t.length||t.some(id=>!d.teams.some(x=>x.id===id)||(!trial&&ctDoneOf(d).includes(id))))fail('เลือก 1–2 ทีมที่ยังไม่จบการแข่งขัน');
+    if(!trial&&t.some(id=>bl(id)<CT.reserve+CT.minimum))fail('CC ไม่พอสำหรับลงทุนและสำรอง (ต้องมีอย่างน้อย 45 CC)');
+    r={id:R.nextId++,phase:'open',trial,shock_id:null,created_at:now,entries:t.map(id=>({team_id:id,locked:false,projects:[],cost:null,result:null})),winners:[]};
     R.rounds.push(r);lg(`เปิดรอบ ${r.id}: ${t.map(nm).join(', ')}`);return;
   }
   if(!r||r.id!==p.rid)fail('สถานะรอบเปลี่ยนแล้ว โปรดรีเฟรช');
@@ -2241,19 +2243,20 @@ function ctApply(d,action,p,who){
     if(!isA&&who.id!==p.team_id)fail('ล็อกได้เฉพาะแผนของทีมตัวเอง');
     if(r.phase!=='open'||!e||e.locked)fail('ทีมถูกล็อกแล้ว หรือไม่อยู่ในรอบ');
     const cost=ctValidate(p.projects);
-    if(bl(e.team_id)-cost<CT.reserve)fail('ต้องเหลือเงินสำรองอย่างน้อย 40 CC');
+    if(!r.trial&&bl(e.team_id)-cost<CT.reserve)fail('ต้องเหลือเงินสำรองอย่างน้อย 40 CC');
     add(e.team_id,'ct_invest',-cost,'STATION 05 รอบ '+r.id+' ลงทุน');
     Object.assign(e,{locked:true,projects:[...p.projects],cost});lg(`${nm(e.team_id)} ล็อกแผน ${p.projects.map(ctCode).join(' ')} (${cost} CC)`);
   }else if(action==='reveal'){
     if(!isA)fail('เฉพาะผู้ดูแล');
-    if(r.phase!=='open'||r.entries.some(e=>!e.locked))fail('รอให้ทุกทีมล็อกแผนก่อน');
+    if(!(r.phase==='open'||(r.trial&&r.phase==='revealed'))||r.entries.some(e=>!e.locked))fail('รอให้ทุกทีมล็อกแผนก่อน');
     const x=new Uint32Array(1),lim=Math.floor(4294967296/CT.shocks.length)*CT.shocks.length;
     do{crypto.getRandomValues(x)}while(x[0]>=lim);
     r.shock_id=CT.shocks[x[0]%CT.shocks.length].id;
     r.entries.forEach(e=>e.result=ctCalc(e.projects,r.shock_id));
-    r.winners=ctWinners(r.entries);r.phase='revealed';lg(`รอบ ${r.id} เปิดเหตุการณ์: ${ctS(r.shock_id).name}`);
+    r.winners=ctWinners(r.entries);r.phase='revealed';r.spins=(r.spins||0)+1;lg(`รอบ ${r.id} เปิดเหตุการณ์: ${ctS(r.shock_id).name}`);
   }else if(action==='settle'){
     if(!isA)fail('เฉพาะผู้ดูแล');
+    if(r.trial)fail('รอบทดลองไม่บันทึก CC ใช้ปุ่มจบรอบทดลองแทน');
     if(r.phase!=='revealed')fail('ยังไม่เปิดเหตุการณ์ หรือยืนยันแล้ว');
     for(const e of r.entries){
       add(e.team_id,'ct_principal',e.result.principal,'STATION 05 รอบ '+r.id+' คืนทุนระดับ '+e.result.grade);
@@ -2262,9 +2265,15 @@ function ctApply(d,action,p,who){
     r.phase='settled';lg(`ยืนยันผลรอบ ${r.id}`);
   }else if(action==='cancel'){
     if(!isA)fail('เฉพาะผู้ดูแล');
-    if(r.phase!=='open')fail('ยกเลิกได้ก่อนสุ่มเหตุการณ์เท่านั้น');
+    if(r.phase!=='open'&&r.phase!=='revealed')fail('ยกเลิกได้ก่อนยืนยันผลเท่านั้น');
     for(const e of r.entries)if(e.locked)add(e.team_id,'ct_refund',e.cost,'STATION 05 รอบ '+r.id+' ยกเลิกและคืนทุน');
     r.phase='cancelled';lg(`ยกเลิกรอบ ${r.id}`);
+  }else if(action==='unlock'){
+    const e=r.entries.find(x=>x.team_id===p.team_id);
+    if(!r.trial)fail('แก้แผนได้เฉพาะรอบทดลอง');
+    if(!isA&&who.id!==p.team_id)fail('แก้ได้เฉพาะแผนของทีมตัวเอง');
+    if(r.phase!=='open'||!e||!e.locked)fail('ปลดล็อกแผนไม่ได้');
+    Object.assign(e,{locked:false,projects:[],cost:null});lg(`${nm(e.team_id)} ปลดล็อกแผนเพื่อแก้ไข`);
   }else fail('ไม่พบคำสั่ง');
 }
 const CT_SCENE={
@@ -2300,7 +2309,7 @@ function ctPlayScene(r){
     if(n<total){const dl=n<12?75:75+(n-11)*34;n++;ctSceneTimer=setTimeout(tick,dl)}else ctSceneTimer=setTimeout(ctLand,900)};
   tick();
 }
-let ctTeam=null,ctChosen=[],ctSetup=[],ctBusy=false,ctKey='';
+let ctTeam=null,ctChosen=[],ctSetup=[],ctBusy=false,ctKey='',ctTrialMode=false;
 async function ctAction(action,payload={}){
   if(ctBusy)return;
   if(cloud.ref&&!(cloud.ready&&cloud.exists))return notify('ยังเชื่อมต่อ Cloud ไม่ได้ ลองใหม่อีกครั้ง',5000);
@@ -2318,9 +2327,9 @@ async function ctAction(action,payload={}){
       db=data;try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}
     }else{ctApply(db,action,payload,who);persist()}
     ctTeam=null;ctChosen=[];
-    if(action==='open')ctSetup=[];
+    if(action==='open'){ctSetup=[];ctTrialMode=false}
     if(action==='reveal')burst(40);if(action==='settle')burst(90);
-    notify({open:'เปิดรอบแล้ว',lock:'ล็อกแผนและหัก CC แล้ว',reveal:'เปิดเหตุการณ์แล้ว',settle:'ยืนยันผล คืนทุนและให้รางวัลแล้ว ✅',cancel:'ยกเลิกรอบและคืนทุนแล้ว'}[action],4000);
+    notify({open:payload.trial?'เปิดรอบทดลองแล้ว 🧪 (ไม่ตัด CC)':'เปิดรอบแล้ว',lock:payload.trial?'ล็อกแผนแล้ว (ทดลอง ไม่ตัด CC)':'ล็อกแผนและหัก CC แล้ว',reveal:'เปิดเหตุการณ์แล้ว',settle:'ยืนยันผล คืนทุนและให้รางวัลแล้ว ✅',cancel:payload.trial?'ยกเลิกรอบทดลองแล้ว (ไม่มีผลกับ CC)':'ยกเลิกรอบและคืนทุนแล้ว',unlock:'ปลดล็อกแผนแล้ว เลือกโครงการใหม่ได้'}[action],4000);
   }catch(e){console.error(e);notify(e.message||'ทำรายการไม่สำเร็จ',6000)}
   finally{ctBusy=false;render();renderCT(true)}
 }
@@ -2330,36 +2339,37 @@ function renderCT(force){
   const inRound=r&&(a||r.entries.some(e=>e.team_id===me));
   if(!a&&inRound&&r.phase==='open'&&!ctTeam&&r.entries.some(e=>e.team_id===me&&!e.locked))ctTeam=me;
   if(r&&r.phase==='revealed'&&inRound&&!ctSceneOn){
-    const sk='cpw_ct_scene_'+r.id;let seen=false;try{seen=sessionStorage.getItem(sk)}catch{}
+    const sk='cpw_ct_scene_'+r.id+'_'+(r.spins||0);let seen=false;try{seen=sessionStorage.getItem(sk)}catch{}
     if(!seen){try{sessionStorage.setItem(sk,'1')}catch{}ctPlayScene(r)}
   }
-  const key=JSON.stringify([d.ct,d.teams.map(t=>bal(t.id)),a,me,ctTeam,ctChosen,ctSetup,ctBusy]);
+  const key=JSON.stringify([d.ct,d.teams.map(t=>bal(t.id)),a,me,ctTeam,ctChosen,ctSetup,ctBusy,ctTrialMode]);
   if(!force&&key===ctKey)return;ctKey=key;
   const tn=id=>`${safe(tm(id).emoji)} ${safe(tm(id).name)}`;
   let h=`<div class="ct-card"><div class="ct-row"><h3 style="margin:0">🎮 เล่นเกม The Climate Investor</h3><span class="pill">${done.length} / 8 ทีมเล่นจบ</span></div>`;
   if(!r){
     if(a){
-      h+=`<p class="muted">เลือก 1–2 ทีมที่ยังไม่ได้แข่ง แต่ละทีมต้องมี CC อย่างน้อย 45 · ทีมเดียวเล่นเพื่อประเมินตนเอง ไม่มีผู้ชนะ</p><div class="ct-teams">${d.teams.map(t=>{const b=bal(t.id),dn=done.includes(t.id),off=dn||b<45;return`<label class="ct-tc"><span><b>${tn(t.id)}</b><br><span class="hint">${dn?'เล่นจบแล้ว':b<45?'CC ไม่พอ ('+money(b)+')':money(b)+' CC'}</span></span><input type="checkbox" data-ct-team="${t.id}" ${ctSetup.includes(t.id)&&!off?'checked':''} ${off?'disabled':''}></label>`}).join('')}</div><button class="primary" data-ct-act="open" ${ctSetup.length?'':'disabled'}>เริ่มรอบ</button>`;
+      h+=`<p class="muted">${ctTrialMode?'🧪 โหมดทดลองเล่น: เลือก 1–2 ทีมใดก็ได้ (รวมทีมที่เล่นจบแล้ว) ไม่ตัด CC ไม่บันทึกผลจริง และยกเลิกได้ทุกขั้นตอน':'เลือก 1–2 ทีมที่ยังไม่ได้แข่ง แต่ละทีมต้องมี CC อย่างน้อย 45 · ทีมเดียวเล่นเพื่อประเมินตนเอง ไม่มีผู้ชนะ'}</p><div class="ct-teams">${d.teams.map(t=>{const b=bal(t.id),dn=done.includes(t.id),off=!ctTrialMode&&(dn||b<45);return`<label class="ct-tc"><span><b>${tn(t.id)}</b><br><span class="hint">${ctTrialMode?(dn?'เล่นจบแล้ว · ทดลองได้':'ไม่ตัด CC จริง'):dn?'เล่นจบแล้ว':b<45?'CC ไม่พอ ('+money(b)+')':money(b)+' CC'}</span></span><input type="checkbox" data-ct-team="${t.id}" ${ctSetup.includes(t.id)&&!off?'checked':''} ${off?'disabled':''}></label>`}).join('')}</div><div class="actions"><button class="primary" data-ct-act="open" ${ctSetup.length?'':'disabled'}>${ctTrialMode?'เริ่มรอบทดลอง':'เริ่มรอบ'}</button><button class="smallbtn outline" data-ct-act="trialmode">${ctTrialMode?'← กลับโหมดจริง':'🧪 โหมดทดลองเล่น'}</button></div>`;
     }else h+=`<p class="muted" style="margin-bottom:0">${done.includes(me)?'ทีมของคุณเล่นจบแล้ว':'รอครูประจำฐานเปิดรอบและเลือกทีมของคุณ'}</p>`;
     h+='</div>';
   }else if(!inRound){
     h+=`<p class="muted" style="margin-bottom:0">กำลังแข่งขันรอบ ${r.id}: ${r.entries.map(e=>tn(e.team_id)).join(' และ ')}</p></div>`;
   }else{
-    const all=r.entries.every(e=>e.locked);
-    h+=`<p class="muted">รอบ ${String(r.id).padStart(2,'0')} · ${r.phase==='revealed'?'เปิดเหตุการณ์แล้ว รอครูยืนยันผล':all?'ทุกทีมล็อกแล้ว พร้อมสุ่มเหตุการณ์':'เลือกโครงการ 1–5 โครงการ ใช้ 5–20 CC และต้องเหลือ 40 CC แล้วล็อกแผน'}</p>`;
-    if(a&&r.phase==='open')h+=`<div class="actions"><button class="primary" data-ct-act="reveal" ${all?'':'disabled'}>🎲 สุ่มเหตุการณ์</button><button class="danger" data-ct-act="cancel">ยกเลิกรอบ / คืนทุน</button></div>`;
-    h+=`<div class="ct-teams" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${r.entries.map(e=>{const own=a||e.team_id===me,rev=r.phase!=='open';return`<div class="ct-tc" style="cursor:default"><span><b>${tn(e.team_id)}</b><br><span class="hint">${money(bal(e.team_id))} CC</span>${e.locked&&(own||rev)?`<br><span class="hint">ลงทุน ${e.cost} CC · ${e.projects.map(ctCode).join(' ')}</span>`:''}</span><span style="text-align:right"><span class="tag ${e.locked?'ok':'warn'}">${e.locked?'ล็อกแล้ว':'รอลงทุน'}</span>${!e.locked&&own&&r.phase==='open'?`<br><button class="smallbtn outline" style="margin-top:6px" data-ct-edit="${e.team_id}">เลือกโครงการ</button>`:''}</span></div>`}).join('')}</div></div>`;
+    const all=r.entries.every(e=>e.locked),tr=!!r.trial;
+    h+=`<p class="muted">${tr?'<span class="tag warn">🧪 ทดลองเล่น · ไม่ตัด CC จริง</span> ':''}รอบ ${String(r.id).padStart(2,'0')} · ${r.phase==='revealed'?(tr?'เปิดเหตุการณ์แล้ว ครูสุ่มใหม่หรือจบรอบทดลองได้':'เปิดเหตุการณ์แล้ว รอครูยืนยันผล'):all?'ทุกทีมล็อกแล้ว พร้อมสุ่มเหตุการณ์':tr?'เลือกโครงการ 1–5 โครงการ ใช้ 5–20 CC แล้วล็อกแผน (ทดลอง ไม่ตัด CC)':'เลือกโครงการ 1–5 โครงการ ใช้ 5–20 CC และต้องเหลือ 40 CC แล้วล็อกแผน'}</p>`;
+    if(a&&r.phase==='open')h+=`<div class="actions"><button class="primary" data-ct-act="reveal" ${all?'':'disabled'}>🎲 สุ่มเหตุการณ์</button><button class="danger" data-ct-act="cancel">${tr?'ยกเลิกรอบทดลอง':'ยกเลิกรอบ / คืนทุน'}</button></div>`;
+    if(a&&r.phase==='revealed')h+=`<div class="actions">${tr?'<button class="primary" data-ct-act="reveal">🎲 สุ่มใหม่</button>':''}<button class="danger" data-ct-act="cancel">${tr?'จบ / ยกเลิกรอบทดลอง':'ยกเลิกรอบ / คืนทุนเต็มจำนวน'}</button></div>`;
+    h+=`<div class="ct-teams" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${r.entries.map(e=>{const own=a||e.team_id===me,rev=r.phase!=='open';return`<div class="ct-tc" style="cursor:default"><span><b>${tn(e.team_id)}</b><br><span class="hint">${tr?'ทดลอง · ไม่ตัด CC':money(bal(e.team_id))+' CC'}</span>${e.locked&&(own||rev)?`<br><span class="hint">ลงทุน ${e.cost} CC · ${e.projects.map(ctCode).join(' ')}</span>`:''}</span><span style="text-align:right"><span class="tag ${e.locked?'ok':'warn'}">${e.locked?'ล็อกแล้ว':'รอลงทุน'}</span>${!e.locked&&own&&r.phase==='open'?`<br><button class="smallbtn outline" style="margin-top:6px" data-ct-edit="${e.team_id}">เลือกโครงการ</button>`:''}${e.locked&&tr&&own&&r.phase==='open'?`<br><button class="smallbtn outline" style="margin-top:6px" data-ct-unlock="${e.team_id}">↩ แก้แผน</button>`:''}</span></div>`}).join('')}</div></div>`;
     const ent=r.entries.find(e=>e.team_id===ctTeam&&!e.locked);
     if(ent&&r.phase==='open'){
-      const b=bal(ctTeam),max=Math.max(0,Math.min(CT.maximum,b-CT.reserve)),cost=ctChosen.reduce((n,id)=>n+ctP(id).cost,0),ok=cost>=CT.minimum&&cost<=max&&ctChosen.length<=CT.maxProjects&&ctChosen.length>0;
+      const b=bal(ctTeam),max=tr?CT.maximum:Math.max(0,Math.min(CT.maximum,b-CT.reserve)),cost=ctChosen.reduce((n,id)=>n+ctP(id).cost,0),ok=cost>=CT.minimum&&cost<=max&&ctChosen.length<=CT.maxProjects&&ctChosen.length>0;
       h+=`<div class="ct-card"><div class="ct-row"><h3 style="margin:0">แผนลงทุน · ${tn(ctTeam)}</h3><span class="pill">ลงทุนได้สูงสุด ${max} CC</span></div><div class="ct-grid">${CT.projects.map(p=>`<button type="button" class="ct-proj ${ctChosen.includes(p.id)?'on':''}" aria-pressed="${ctChosen.includes(p.id)}" data-ct-proj="${p.id}"><div class="t"><span>${ctCode(p.id)} · ${safe(p.en)}</span><b>${p.cost} CC</b></div><b style="font-size:15px">${safe(p.name)}</b><span class="hint" style="flex:1">${safe(p.desc)}</span><div class="ct-chips">${CT.dimensions.map((x,i)=>`<span title="${safe(x.thai)}">${x.key} ${p.scores[i]}</span>`).join('')}</div></button>`).join('')}</div>
-      <div class="ct-sum"><div style="display:flex;gap:18px"><div><small>เลือกแล้ว</small><b>${ctChosen.length}/5</b></div><div><small>ลงทุน</small><b>${cost} CC</b></div><div><small>เหลือ</small><b>${b-cost} CC</b></div></div><button data-ct-act="lock" ${ok?'':'disabled'}>ล็อกแผนและลงทุน</button></div></div>`;
+      <div class="ct-sum"><div style="display:flex;gap:18px"><div><small>เลือกแล้ว</small><b>${ctChosen.length}/5</b></div><div><small>ลงทุน</small><b>${cost} CC</b></div><div><small>เหลือ</small><b>${tr?'ไม่ตัดจริง':(b-cost)+' CC'}</b></div></div><button data-ct-act="lock" ${ok?'':'disabled'}>${tr?'ล็อกแผน (ทดลอง)':'ล็อกแผนและลงทุน'}</button></div></div>`;
     }
     if(r.phase==='revealed'){
       const sh=ctS(r.shock_id);
       h+=`<div class="ct-shock"><b>CLIMATE SHOCK</b><h3 style="margin:4px 0">${safe(sh.name)}</h3><p style="margin:4px 0">${safe(sh.desc)}</p><button class="smallbtn outline" style="margin:6px 0" data-ct-act="scene">🎬 ดูฉากเหตุการณ์อีกครั้ง</button><div class="hint" style="color:inherit">ความเสียหายตั้งต้น: ${CT.dimensions.map((x,i)=>sh.damage[i]?x.key+' −'+sh.damage[i]:null).filter(Boolean).join(' · ')} | โครงการที่ช่วยลดความเสียหาย: ${sh.protect.map(ctCode).join(', ')}</div></div>
       <div class="ct-teams" style="grid-template-columns:repeat(auto-fit,minmax(270px,1fr))">${r.entries.map(e=>{const x=e.result,w=r.winners.includes(e.team_id);return`<article class="ct-res ${w?'win':''}"><div class="ct-row"><div><b style="font-size:16px">${tn(e.team_id)}</b>${w?`<br><span class="pill">${r.winners.length>1?'เสมอกัน':'ชนะรอบนี้'}</span>`:''}</div><div class="ct-grade">${x.grade}</div></div><div class="ct-met"><div><span class="hint">CT</span><b>${x.ct}</b></div><div><span class="hint">IES</span><b>${x.ies.toFixed(2)}</b></div><div><span class="hint">ลดความเสียหาย</span><b>${x.protection}%</b></div></div><div class="tablewrap"><table><thead><tr><th>มิติ</th><th>ก่อนภัย</th><th>หัก</th><th>สุทธิ</th></tr></thead><tbody>${CT.dimensions.map((dm,i)=>`<tr><td>${dm.key} ${safe(dm.thai)}</td><td>${x.gross[i]}</td><td>−${x.damage[i]}</td><td><b>${x.net[i]}</b></td></tr>`).join('')}</tbody></table></div><p class="hint">ลงทุน ${x.cost} · คืนทุน ${x.principal} · รางวัล ${x.bonus} CC</p><div class="ct-row"><b>รับคืนรวม</b><b style="font-size:20px">${x.payout} CC</b></div><div class="hint">ผลต่างสุทธิ ${x.profit>=0?'+':''}${x.profit} CC</div></article>`}).join('')}</div>
-      <div class="ct-card"><div class="ct-row"><div><b>ตรวจสอบผลก่อนบันทึก</b><div class="hint">ยังไม่คืนทุนและรางวัลจนกว่าครูจะยืนยัน · ยืนยันแล้วบันทึกได้ครั้งเดียว</div></div>${a?'<button class="primary" data-ct-act="settle">ยืนยันผลและบันทึก CC</button>':''}</div></div>`;
+      <div class="ct-card"><div class="ct-row"><div><b>${tr?'ผลการทดลอง (ไม่บันทึก CC)':'ตรวจสอบผลก่อนบันทึก'}</b><div class="hint">${tr?'ใช้ฝึกเล่นเท่านั้น ไม่นับเป็นผลแข่งขัน ไม่มีผลกับ CC':'ยังไม่คืนทุนและรางวัลจนกว่าครูจะยืนยัน · ยืนยันแล้วบันทึกได้ครั้งเดียว'}</div></div>${a&&!tr?'<button class="primary" data-ct-act="settle">ยืนยันผลและบันทึก CC</button>':''}</div></div>`;
     }
   }
   const rounds=d.ct.rounds.filter(r=>r.phase==='settled'&&(a||r.entries.some(e=>e.team_id===me)));
@@ -2385,20 +2395,22 @@ $('ctGame').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||ctBusy)return;const r=ctActiveOf(db);
   if(b.dataset.ctEdit){const id=+b.dataset.ctEdit;if(ctTeam!==id){ctTeam=id;ctChosen=[]}renderCT(true);return}
   if(b.dataset.ctProj){
-    const id=+b.dataset.ctProj,max=Math.max(0,Math.min(CT.maximum,bal(ctTeam)-CT.reserve)),cost=ctChosen.reduce((n,i)=>n+ctP(i).cost,0);
+    const id=+b.dataset.ctProj,max=r&&r.trial?CT.maximum:Math.max(0,Math.min(CT.maximum,bal(ctTeam)-CT.reserve)),cost=ctChosen.reduce((n,i)=>n+ctP(i).cost,0);
     if(ctChosen.includes(id))ctChosen=ctChosen.filter(i=>i!==id);
     else{if(ctChosen.length>=CT.maxProjects||cost+ctP(id).cost>max)return notify('เกินจำนวนโครงการหรืองบลงทุนที่ใช้ได้');ctChosen=[...ctChosen,id]}
     renderCT(true);return;
   }
+  if(b.dataset.ctUnlock&&r)return ctAction('unlock',{rid:r.id,team_id:+b.dataset.ctUnlock,trial:true});
   const act=b.dataset.ctAct;if(!act)return;
+  if(act==='trialmode'){ctTrialMode=!ctTrialMode;ctSetup=[];renderCT(true);return}
   if(act==='csv')return ctCsv();
   if(act==='scene'){if(r&&r.shock_id)ctPlayScene(r);return}
-  if(act==='open')return ctAction('open',{teams:ctSetup});
+  if(act==='open')return ctAction('open',{teams:ctSetup,trial:ctTrialMode});
   if(!r)return;
-  if(act==='lock'){const cost=ctChosen.reduce((n,i)=>n+ctP(i).cost,0),team=ctTeam,pr=[...ctChosen];return ask('ยืนยันลงทุน',`ลงทุน ${cost} CC (${pr.map(ctCode).join(', ')}) ? เมื่อยืนยันแล้วแก้ไขโครงการไม่ได้`,()=>ctAction('lock',{rid:r.id,team_id:team,projects:pr}))}
-  if(act==='reveal')return ask('สุ่มเหตุการณ์','เปิดเหตุการณ์เดียวกันสำหรับทุกทีมในรอบนี้ และเปลี่ยนไม่ได้ ยืนยันหรือไม่?',()=>ctAction('reveal',{rid:r.id}));
+  if(act==='lock'){const cost=ctChosen.reduce((n,i)=>n+ctP(i).cost,0),team=ctTeam,pr=[...ctChosen];return ask(r.trial?'ล็อกแผน (ทดลอง)':'ยืนยันลงทุน',r.trial?`ล็อกแผน ${pr.map(ctCode).join(', ')} (${cost} CC สมมติ) ไม่ตัด CC จริง และแก้แผนได้ภายหลัง`:`ลงทุน ${cost} CC (${pr.map(ctCode).join(', ')}) ? เมื่อยืนยันแล้วแก้ไขโครงการไม่ได้`,()=>ctAction('lock',{rid:r.id,team_id:team,projects:pr,trial:!!r.trial}))}
+  if(act==='reveal')return ask('สุ่มเหตุการณ์',r.trial?'สุ่มเหตุการณ์ทดลอง ไม่มีผลกับ CC และสุ่มใหม่ได้ ยืนยันหรือไม่?':'เปิดเหตุการณ์เดียวกันสำหรับทุกทีมในรอบนี้ และเปลี่ยนไม่ได้ ยืนยันหรือไม่?',()=>ctAction('reveal',{rid:r.id}));
   if(act==='settle')return ask('ยืนยันผลการแข่งขัน','คืนทุนและให้รางวัลทุกทีมในรอบนี้ บันทึกได้ครั้งเดียว ยืนยันหรือไม่?',()=>ctAction('settle',{rid:r.id}));
-  if(act==='cancel')return ask('ยกเลิกรอบ','ยกเลิกรอบและคืนเงินลงทุนเต็มจำนวนทุกทีมที่ล็อกแล้ว ยืนยันหรือไม่?',()=>ctAction('cancel',{rid:r.id}));
+  if(act==='cancel')return ask(r.trial?'ยกเลิกรอบทดลอง':'ยกเลิกรอบ',r.trial?'ปิดรอบทดลองนี้ ไม่มีผลกับ CC และไม่ถูกบันทึกเป็นผลจริง ยืนยันหรือไม่?':(r.phase==='revealed'?'เหตุการณ์ถูกสุ่มแล้ว แต่ยังไม่ยืนยันผล ระบบจะ':'ระบบจะ')+'ยกเลิกรอบและคืนเงินลงทุนเต็มจำนวนทุกทีมที่ล็อกแล้ว ทีมจะไม่ถูกนับว่าเล่นจบ ยืนยันหรือไม่?',()=>ctAction('cancel',{rid:r.id,trial:!!r.trial}));
 });
 
 /* ----- ตรวจสถานะปลดล็อกตามเวลา (ทุก 30 วินาที) ----- */
